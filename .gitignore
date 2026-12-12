@@ -1,0 +1,18 @@
+.DS_Store
+.env
+.env.*
+node_modules/
+dist/
+build/
+*.log
+
+# Claude Code の個人設定（人ごとに違うので Git に入れない）
+.claude/settings.local.json
+
+# Terraform を使う場合（state には秘密の値が入るので Git に入れない。.terraform.lock.hcl は入れる）
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log

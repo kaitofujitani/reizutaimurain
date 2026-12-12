@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 概要
+
+reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキスト中心のタイムライン型 SNS。複数ユーザーが使う前提で、投稿・コメント・いいね・画像投稿を備え、インプレッション数の表示とリツイート機能はあえて作らない。技術は React（画面）・Spring Boot（API）・PostgreSQL（DB）で、画面とサーバーを分ける。
+
+要件は [docs/01_requirements.md](docs/01_requirements.md) にまとめ、詳細は docs/ 内の別の資料に分けてある（一覧は [docs/README.md](docs/README.md)）。機能を足すときは、まず要件定義書と関係する資料に食い違わないかを確認し、変更したら該当する資料も更新する。
+
+## 実行・確認
+
+（技術が決まったら書く：起動・テスト・lint・ビルドのコマンド、開発用サーバーのポート）
+
+- 開発用サーバーのポートは固定する。使われていても別のポートで起動しない。使っているプロセスを表示してから止め、決まったポートで起動し、止めたものはユーザーに伝える
+
+## アーキテクチャ
+
+（実装が進んだら書く：状態の持ち方、データの流れ、主なファイルの役割）
+
+## Git 運用ルール（厳守）
+
+作業は必ず「Issue → ブランチ → PR → マージ」の順で進める。例外は作らない。
+
+1. **Issue を先に作る**: コードや資料を変える前に `gh issue create` で Issue を登録する（テンプレートは `.github/ISSUE_TEMPLATE/task.md`：背景・やること・完了条件）。既存の Issue があればそれを使う。ラベルは `enhancement`（機能追加）/ `bug`（不具合）/ `documentation`（資料）から選ぶ。
+2. **ブランチを切る**: 最新の `main` から `<type>/#<issue番号>-<説明>` の名前で作る。説明は英小文字とハイフン（ケバブケース）で短く。
+   - type: `feature`（機能追加）/ `fix`（不具合修正）/ `docs`（資料のみ）/ `refactor`（動作を変えない整理）/ `chore`（設定・依存関係など）
+   - 例: `feature/#12-add-login`、`fix/#15-drag-drop-order`、`docs/#20-update-db-design`
+   - `#` はシェルでコメント扱いになることがあるので、コマンドではブランチ名を必ず引用符で囲む（例: `git switch -c 'feature/#12-add-login'`）。
+   - 1 ブランチ = 1 Issue。関係ない変更を混ぜない。
+3. **コミット**: 作業ブランチ上でのみ行う。メッセージは Conventional Commits 形式 `<type>: <説明>` で、type は英語、説明は日本語で変更内容がわかるように書く。
+   - type: `feat` / `fix` / `docs` / `refactor` / `chore` / `test` / `style`
+   - 例: `feat: ログイン機能を追加`、`fix: ドラッグ後に並び順が崩れる不具合を修正`、`docs: API 仕様書を更新`
+4. **PR を作る**: ブランチを push し `gh pr create` で PR を作る（テンプレートは `.github/pull_request_template.md`）。タイトルもコミットと同じ形式にする。本文に `Closes #issue番号` を入れ、マージ時に Issue が自動で閉じるようにする。CI が失敗したら直してからマージする。
+5. **マージ**: ユーザーの確認を得てから行う。マージ後は作業ブランチを削除する。
+
+`main` への直接 commit / push は禁止。GitHub の Ruleset（`protect-main`）で PR 必須・強制 push 禁止・ブランチ削除禁止にしてあり、Claude Code でも `.claude/hooks/guard-main.sh` が main 上の `git commit` と main への `git push` を止める。
+
+## 規約
+
+- UI の文言は日本語、識別子は英語。
+- ユーザー入力は `textContent` などで文字として挿入する（`innerHTML` は固定文字列のみ）。
+- 秘密の値（パスワード・API キー・接続先）はコードやコミットに入れず、環境変数で渡す。
+- クラウドのものを作る・変える・消す操作は、ユーザーの確認を得てから行う。
+- README は機能ができるたびに更新する（最後にまとめない）。
+- 品質のレビューの観点と手順は、スキル `/quality-review`（[.claude/skills/quality-review/SKILL.md](.claude/skills/quality-review/SKILL.md)）にまとめてある。資料と実装が食い違ったときにどちらを正とするかの基準もここにある。
