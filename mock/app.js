@@ -16,6 +16,8 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const PAGE_SIZE = 20;            // 一覧の1回の読み込み件数（F2-4 など）
 const IDLE_LIMIT_MS = 30 * 60 * 1000; // 30分操作がなければログアウト（要件定義書 Q4）
 
+const APP_NAME = 'RaiseTL';      // 画面に出すアプリ名
+
 const DATA_KEY = 'reizutaimurain-mock-data';
 const SESSION_KEY = 'reizutaimurain-mock-session';
 
@@ -335,7 +337,7 @@ function postCard(post, me, options) {
     main.append(h('p', { class: 'post-date' }, fullDate(post.createdAt) + (post.editedAt ? '（編集済み）' : '')));
     if (mine) {
       head.append(h('span', { class: 'owner-actions' },
-        h('button', { type: 'button', class: 'btn-text', onclick: () => startEdit(post, main, body) }, '編集'),
+        h('button', { type: 'button', class: 'btn-text', onclick: () => openEditDialog(post) }, '編集'),
         h('button', { type: 'button', class: 'btn-text danger', onclick: () => deletePost(post) }, '削除'),
       ));
     }
@@ -353,20 +355,11 @@ function postCard(post, me, options) {
   return article;
 }
 
-// 投稿の本文をその場で編集する（F3-4）
-function startEdit(post, main, body) {
-  if (main.querySelector('.edit-area')) return;
-  const textarea = h('textarea', { class: 'textarea', 'aria-label': '投稿の本文', value: post.body });
+// 投稿の本文をモーダルで編集する（F3-4）
+function openEditDialog(post) {
+  const dialog = document.getElementById('edit-dialog');
+  const textarea = h('textarea', { class: 'textarea', id: 'edit-body', 'aria-label': '投稿の本文', rows: 5, value: post.body });
   const save = h('button', { type: 'button', class: 'btn' }, '保存');
-  const area = h('div', { class: 'edit-area' },
-    textarea,
-    h('div', { class: 'compose-bar' },
-      h('span', { class: 'spacer' }),
-      counter(textarea, MAX_BODY, () => { save.disabled = !validBody(textarea.value); }),
-      h('button', { type: 'button', class: 'btn-text', onclick: () => render() }, 'キャンセル'),
-      save,
-    ),
-  );
   save.addEventListener('click', () => {
     if (!validBody(textarea.value)) return;
     if (textarea.value !== post.body) {
@@ -375,9 +368,21 @@ function startEdit(post, main, body) {
       saveData();
       toast('投稿を編集しました');
     }
+    dialog.close();
     render();
   });
-  body.replaceWith(area);
+  dialog.replaceChildren(
+    h('h2', { id: 'edit-title', class: 'dialog-title' }, '投稿を編集'),
+    textarea,
+    h('p', { class: 'muted dialog-note' }, '編集できるのは本文だけです。画像は変えられません'),
+    h('div', { class: 'dialog-actions' },
+      counter(textarea, MAX_BODY, () => { save.disabled = !validBody(textarea.value); }),
+      h('span', { class: 'spacer' }),
+      h('button', { type: 'button', class: 'btn-text', onclick: () => dialog.close() }, 'キャンセル'),
+      save,
+    ),
+  );
+  dialog.showModal();
   textarea.focus();
 }
 
@@ -431,27 +436,21 @@ function backButton() {
   }, '←');
 }
 
+// ヘッダー：左にアプリ名、右に検索・自分のプロフィール・ログアウト
 function header(me) {
-  const menuList = h('div', { class: 'menu-list', hidden: true },
-    h('a', { href: '#/users/' + encodeURIComponent(me.username) }, 'プロフィール'),
-    h('button', { type: 'button', onclick: () => { logout(); navigate('#/login'); } }, 'ログアウト'),
-  );
-  const menuButton = h('button', {
-    type: 'button',
-    class: 'menu-button',
-    'aria-label': 'メニュー',
-    'aria-expanded': 'false',
-    onclick: (event) => {
-      event.stopPropagation();
-      menuList.hidden = !menuList.hidden;
-      menuButton.setAttribute('aria-expanded', String(!menuList.hidden));
-    },
-  }, avatar(me, 'small'));
-
   return h('header', { class: 'header' },
-    h('a', { class: 'logo', href: '#/' }, 'reizutaimurain'),
-    h('a', { class: 'btn-outline', href: '#/search' }, '🔍 ユーザー検索'),
-    h('div', { class: 'menu' }, menuButton, menuList),
+    h('a', { class: 'logo', href: '#/' }, APP_NAME),
+    h('nav', { class: 'header-actions', 'aria-label': 'メニュー' },
+      h('a', { class: 'icon-btn', href: '#/search', 'aria-label': 'ユーザー検索', title: 'ユーザー検索' },
+        h('span', { 'aria-hidden': 'true' }, '🔍')),
+      h('a', {
+        class: 'icon-btn',
+        href: '#/users/' + encodeURIComponent(me.username),
+        'aria-label': 'プロフィール',
+        title: 'プロフィール',
+      }, avatar(me, 'small')),
+      h('button', { type: 'button', class: 'logout-btn', onclick: () => { logout(); navigate('#/login'); } }, 'ログアウト'),
+    ),
   );
 }
 
@@ -489,24 +488,55 @@ function signupPage() {
     password: field('パスワード', password, '8文字以上'),
   };
 
+  // 入力のルール（F1「4. 入力のルール」）。問題がなければ null を返す
+  const rules = {
+    username: () => {
+      if (!/^[A-Za-z0-9_]{3,15}$/.test(username.value)) return '3〜15文字の英数字と _ で入力してください';
+      if (userByName(username.value)) return 'すでに使われています';
+      return null;
+    },
+    displayName: () => {
+      const count = charCount(displayName.value.trim());
+      return count < 1 || count > MAX_DISPLAY_NAME ? '1〜50文字で入力してください' : null;
+    },
+    email: () => {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) return 'メールアドレスの形で入力してください';
+      if (db.users.some((u) => u.email.toLowerCase() === email.value.toLowerCase())) return 'すでに使われています';
+      return null;
+    },
+    password: () => (password.value.length < 8 ? '8文字以上で入力してください' : null),
+  };
+  const inputs = { username, displayName, email, password };
+
+  // リアルタイムの入力チェック：入力欄から離れたときにチェックし、
+  // 一度チェックした欄は、そのあと入力するたびにチェックし直す（打ち始めからエラーを出さないため）
+  const touched = {};
+  Object.entries(inputs).forEach(([key, input]) => {
+    input.addEventListener('blur', () => {
+      if (input.value === '' && !touched[key]) return;
+      touched[key] = true;
+      fields[key].setError(rules[key]());
+    });
+    input.addEventListener('input', () => {
+      if (touched[key]) fields[key].setError(rules[key]());
+    });
+  });
+
   const submit = (event) => {
     event.preventDefault();
-    const errors = {};
-    if (!/^[A-Za-z0-9_]{3,15}$/.test(username.value)) errors.username = '3〜15文字の英数字と _ で入力してください';
-    else if (userByName(username.value)) errors.username = 'すでに使われています';
-    const name = displayName.value.trim();
-    if (charCount(name) < 1 || charCount(name) > MAX_DISPLAY_NAME) errors.displayName = '1〜50文字で入力してください';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) errors.email = 'メールアドレスの形で入力してください';
-    else if (db.users.some((u) => u.email.toLowerCase() === email.value.toLowerCase())) errors.email = 'すでに使われています';
-    if (password.value.length < 8) errors.password = '8文字以上で入力してください';
-
-    Object.entries(fields).forEach(([key, f]) => f.setError(errors[key]));
-    if (Object.keys(errors).length > 0) return;
+    let ok = true;
+    Object.keys(fields).forEach((key) => {
+      touched[key] = true;
+      const error = rules[key]();
+      fields[key].setError(error);
+      if (error) ok = false;
+    });
+    if (!ok) return;
 
     const user = {
       id: db.nextId.user++,
       username: username.value,
-      displayName: name,
+      displayName: displayName.value.trim(),
       email: email.value,
       password: password.value,
       bio: '',
@@ -521,7 +551,7 @@ function signupPage() {
   };
 
   return h('form', { class: 'form', novalidate: true, onsubmit: submit },
-    h('h1', null, 'reizutaimurain'),
+    h('h1', { class: 'logo' }, APP_NAME),
     fields.username, fields.displayName, fields.email, fields.password,
     h('button', { type: 'submit', class: 'btn btn-block' }, '登録する'),
     h('p', { class: 'form-links' }, h('a', { href: '#/login' }, 'アカウントをお持ちの方はこちら')),
@@ -553,7 +583,7 @@ function loginPage() {
   sessionExpired = false;
 
   return h('form', { class: 'form', novalidate: true, onsubmit: submit },
-    h('h1', null, 'reizutaimurain'),
+    h('h1', { class: 'logo' }, APP_NAME),
     expiredNotice,
     field('メールアドレス', email),
     field('パスワード', password),
@@ -929,12 +959,6 @@ function render() {
 }
 
 window.addEventListener('hashchange', render);
-
-// メニューの外を押したら、メニューを閉じる
-document.addEventListener('click', () => {
-  document.querySelectorAll('.menu-list').forEach((menu) => { menu.hidden = true; });
-  document.querySelectorAll('.menu-button').forEach((button) => button.setAttribute('aria-expanded', 'false'));
-});
 
 document.getElementById('reset-data').addEventListener('click', async () => {
   if (!(await confirmDialog('投稿やアカウントをすべて消して、見本のデータに戻しますか？', '戻す'))) return;
