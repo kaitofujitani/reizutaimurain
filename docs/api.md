@@ -16,7 +16,7 @@
 ```mermaid
 flowchart LR
   B[ブラウザ<br>React の画面] -- "HTTPS<br>JSON・画像" --> S[Spring Boot]
-  S -- "SQL（JPA）" --> D[(PostgreSQL)]
+  S -- "SQL（MyBatis）" --> D[(PostgreSQL)]
   S -- "画像の保存・削除<br>署名付き URL の発行" --> I[(S3)]
   B -. "画像の表示<br>（署名付き URL）" .-> I
 ```
@@ -38,7 +38,7 @@ flowchart LR
 
 - **Controller**：URL ごとに API を受け、送られた内容を確かめて Service を呼ぶ
 - **Service**：処理の中身を書く。「自分の投稿か」などの権限の確認もここで行う。複数のテーブルを書き換える処理はトランザクションで行う
-- **Repository**：Spring Data JPA でデータベースを読み書きする。タイムライン・検索など複雑な一覧は SQL を直接書く
+- **Repository**：MyBatis でデータベースを読み書きする。Java にはメソッドだけを書いた Mapper のインターフェースを置き、SQL は `src/main/resources/mapper/` の XML ファイルに書く
 - **ImageStorage**：S3 への保存・削除と、署名付き URL の発行をまとめる。テストのときは S3 につながない偽物に差し替えられるようにする
 
 ### 1.3 フォルダ構成（予定）
@@ -57,15 +57,18 @@ flowchart LR
 │   └── vite.config.ts                     開発中は /api を Spring Boot（8080）に転送する
 ├── backend/                               サーバー（Java + Spring Boot）
 │   ├── src/main/java/com/example/reizutaimurain/
-│   │   ├── controller/                    Auth・Post・Comment・Like・User・Follow・Me の各 Controller と、エラーを 2章の形で返す ApiExceptionHandler
+│   │   ├── controller/                    Auth・Me・Post・Comment・Like・User・Follow の各 Controller と、エラーを 2章の形で返す ApiExceptionHandler
 │   │   ├── service/                       処理の中身
-│   │   ├── repository/                    データベースの読み書き
-│   │   ├── entity/                        テーブルに対応するクラス（User・Post・PostImage・Comment・Like・Follow）
+│   │   ├── repository/                    MyBatis の Mapper（データベースを読み書きするメソッド）
+│   │   ├── entity/                        テーブルの1行を表すクラス（User・Post・PostImage・Comment・Like・Follow）
 │   │   ├── dto/                           API で受け取る内容・返す内容の形
+│   │   ├── security/                      ログイン中のユーザー（LoginUser）と、ログインのときにユーザーを探す処理
+│   │   ├── validation/                    入力のルールの確認（見た目の1文字で数える文字数など）
 │   │   ├── storage/                       ImageStorage（S3）
 │   │   └── config/                        SecurityConfig（ログイン・CSRF）など
 │   ├── src/main/resources/
 │   │   ├── application.properties         設定（環境変数を読み込む）
+│   │   ├── mapper/                        MyBatis の SQL（UserMapper.xml など）
 │   │   └── db/migration/                  Flyway のテーブル作成・変更の SQL（V1__…sql から順に）
 │   ├── src/test/java/                     テスト
 │   ├── compose.yaml                       開発用の PostgreSQL（5432）と S3 の代わり（MinIO）

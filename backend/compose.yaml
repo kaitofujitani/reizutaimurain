@@ -1,0 +1,21 @@
+# 開発用の PostgreSQL（5432）。起動はスキル /dev-up、または backend で `docker compose up -d --wait`
+# ここに書くユーザー名・パスワードは、手元の開発用 DB だけで使う値。本番は環境変数で渡す（docs/api.md「1.5 環境変数」）
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: reizutaimurain
+      POSTGRES_USER: reizutaimurain
+      POSTGRES_PASSWORD: reizutaimurain
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reizutaimurain -d reizutaimurain"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres-data:

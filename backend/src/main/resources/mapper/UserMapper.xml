@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- users テーブルの SQL。値は #{} のプレースホルダーで渡し、SQL に直接埋め込まない -->
+<mapper namespace="com.example.reizutaimurain.repository.UserMapper">
+
+  <sql id="columns">
+    id, username, display_name, email, password_hash, bio, avatar_url, created_at, updated_at
+  </sql>
+
+  <select id="findById" resultType="com.example.reizutaimurain.entity.User">
+    SELECT <include refid="columns"/>
+    FROM users
+    WHERE id = #{id}
+  </select>
+
+  <!-- lower(email) のユニークインデックスが使われる -->
+  <select id="findByEmail" resultType="com.example.reizutaimurain.entity.User">
+    SELECT <include refid="columns"/>
+    FROM users
+    WHERE lower(email) = lower(#{email})
+  </select>
+
+  <select id="existsByUsername" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM users WHERE lower(username) = lower(#{username}))
+  </select>
+
+  <select id="existsByEmail" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(#{email}))
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO users (username, display_name, email, password_hash)
+    VALUES (#{username}, #{displayName}, #{email}, #{passwordHash})
+  </insert>
+
+</mapper>

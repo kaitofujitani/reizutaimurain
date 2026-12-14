@@ -21,10 +21,10 @@ erDiagram
     users {
         bigint id PK
         varchar username UK "@で表示するID"
-        varchar display_name
+        text display_name
         varchar email UK
         varchar password_hash "ハッシュ化したパスワード"
-        varchar bio "自己紹介"
+        text bio "自己紹介"
         varchar avatar_url "アイコン画像の S3 オブジェクトキー"
         timestamptz created_at
         timestamptz updated_at
@@ -33,7 +33,7 @@ erDiagram
     posts {
         bigint id PK
         bigint user_id FK
-        varchar body "最大280文字"
+        text body "最大280文字"
         timestamptz edited_at "本文を編集した日時"
         timestamptz created_at
         timestamptz updated_at
@@ -51,7 +51,7 @@ erDiagram
         bigint id PK
         bigint post_id FK
         bigint user_id FK
-        varchar body "最大280文字"
+        text body "最大280文字"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -77,6 +77,7 @@ DB は PostgreSQL を前提とする。
 
 - `id` は `bigint GENERATED ALWAYS AS IDENTITY`（自動採番）
 - 日時は `timestamptz`（タイムゾーン付き）で保存し、表示時に日本時間へ変換する
+- 表示名・自己紹介・本文のように「見た目の1文字」で文字数を数える列は `text` にし、文字数はアプリで確かめる。`varchar(n)` は絵文字などを複数の文字として数えるため、正しい入力（例：家族の絵文字 👨‍👩‍👧 は見た目は1文字だが5文字と数える）でも長さを超えてしまう
 
 ### users（ユーザー）
 
@@ -84,10 +85,10 @@ DB は PostgreSQL を前提とする。
 | --- | --- | --- | --- | --- |
 | id | bigint | × | PK | |
 | username | varchar(15) | × | UNIQUE | @で表示するID |
-| display_name | varchar(50) | × | | 表示名 |
+| display_name | text | × | | 表示名。1〜50文字（見た目の1文字で数える。アプリで確かめる） |
 | email | varchar(255) | × | UNIQUE | ログインに使う |
 | password_hash | varchar(255) | × | | ハッシュ化したパスワード（BCrypt） |
-| bio | varchar(160) | ○ | | 自己紹介 |
+| bio | text | ○ | | 自己紹介。160文字まで（アプリで確かめる） |
 | avatar_url | varchar(255) | ○ | | アイコン画像の S3 オブジェクトキー。未設定ならデフォルト画像 |
 | created_at / updated_at | timestamptz | × | | |
 
@@ -99,7 +100,7 @@ DB は PostgreSQL を前提とする。
 | --- | --- | --- | --- | --- |
 | id | bigint | × | PK | |
 | user_id | bigint | × | FK → users.id | 投稿者 |
-| body | varchar(280) | × | | 本文 |
+| body | text | × | | 本文。1〜280文字（アプリで確かめる） |
 | edited_at | timestamptz | ○ | | 本文を最後に編集した日時。編集していなければ NULL。NULL でなければ「（編集済み）」と表示する |
 | created_at / updated_at | timestamptz | × | | |
 
@@ -128,7 +129,7 @@ DB は PostgreSQL を前提とする。
 | id | bigint | × | PK | |
 | post_id | bigint | × | FK → posts.id（投稿削除時に一緒に削除） | |
 | user_id | bigint | × | FK → users.id | コメントした人 |
-| body | varchar(280) | × | | 本文 |
+| body | text | × | | 本文。1〜280文字（アプリで確かめる） |
 | created_at / updated_at | timestamptz | × | | |
 
 インデックス：`(post_id, created_at)`
