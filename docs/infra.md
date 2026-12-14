@@ -112,7 +112,7 @@ flowchart TB
 
 | やりたいこと | すること |
 |---|---|
-| EC2 を2台以上にする | Auto Scaling グループにする。ログインはセッション方式なので、セッションを RDS に保存する（Spring Session JDBC）などで、どの EC2 でも同じログイン状態を見られるようにする |
+| EC2 を2台以上にする | Auto Scaling グループにする。ログイン状態は最初から RDS に保存している（Spring Session JDBC。[API設計書](api.md)「5. ログインの仕組み」）ので、どの EC2 でも同じログイン状態を見られる |
 | データベースを止まりにくくする | RDS をマルチ AZ にする |
 | 画像の表示を速くする | S3 の前に CloudFront を置く |
 | NAT Gateway の費用を減らす | Systems Manager などの VPC エンドポイント（インターフェース型）を使い、NAT Gateway をなくす |
@@ -128,4 +128,10 @@ flowchart TB
 | 項目 | 状況 |
 |---|---|
 | 独自ドメインを使うか | 未定（[要件定義書](requirements.md)「13.2 未決事項」Q5）。使わない場合は ALB のドメイン名で使う（その場合は HTTPS 用の証明書を ACM で発行できないため、公開前に決める） |
-| 環境を作る方法 | 未定（Q6）。AWS のコンソールで手作業で作るか、Terraform などのコードで作るか |
+
+## 10. 環境の作り方
+
+AWS の環境は **Terraform** で作る（[要件定義書](requirements.md)「13.1 決めたこと」Q6）。コードは `infra/` に置き、この資料の構成（ネットワーク・セキュリティグループ・主な設定）をそのまま書く。
+
+- 作る・変える・消す（`terraform apply`・`destroy`）は、ユーザーの確認を得てから行う
+- 秘密の値（DB のパスワードなど）は Terraform のコードに書かず、Parameter Store に置く

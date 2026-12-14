@@ -5,6 +5,7 @@
 | 機能 ID | F2 |
 | 関係する画面 | S3 タイムライン |
 | 関係するテーブル | posts、post_images、comments、likes、follows、users |
+| 使う API | A5（[API設計書](../api.md)） |
 | 受け入れ基準 | T6、T15、T16、T20（[要件定義書](../requirements.md)「12. 受け入れ基準」） |
 | 更新日 | 2026-12-14 |
 

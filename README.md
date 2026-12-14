@@ -38,7 +38,7 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 | 工程 | 状態 |
 |---|---|
 | 要件定義 | 完了（[要件定義書](docs/requirements.md) 版数 1.0） |
-| 設計 | 画面・データベース・技術・インフラの設計まで完了。API設計書はこれから |
+| 設計 | 画面・データベース・技術・インフラ・API の設計まで完了 |
 | 開発 | これから（機能ごとに Issue → PR で進める） |
 | 公開 | これから（AWS に公開する予定） |
 
@@ -46,14 +46,14 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 
 | 区分 | 技術 |
 |---|---|
-| フロントエンド（画面） | React・TypeScript・Vite・React Router |
-| バックエンド（サーバー） | Java・Spring Boot（Spring Security・Spring Data JPA・Flyway）・Gradle |
-| データベース | PostgreSQL（開発は Docker、本番は AWS RDS） |
-| 画像の保存先 | AWS S3 |
-| 公開先 | AWS（ALB・EC2・RDS・S3） |
+| フロントエンド（画面） | React 19 + TypeScript 5.9 + Vite 7 + Material UI 7（React Router） |
+| バックエンド（サーバー） | Java 25 + Spring Boot 4.0（Spring Security・Spring Session JDBC・Spring Data JPA・Flyway）+ Gradle |
+| データベース | PostgreSQL 17（開発は Docker、本番は AWS RDS） |
+| 画像の保存先 | AWS S3（開発は S3 と同じ使い方ができる MinIO を Docker で動かす） |
+| インフラ | AWS（EC2 + RDS + ALB + S3）+ Terraform |
 | 開発ツール | Node.js・npm・Git・GitHub |
 
-ログインは Spring Security のセッション方式です。技術を選んだ理由と比べた候補は [技術スタック選定書](docs/tech-stack.md) にまとめています。使うバージョンは、開発を始めるときに同じ資料の「3.4 使うバージョン」に書き込みます。
+ログインは Spring Security のセッション方式です。技術を選んだ理由・比べた候補・バージョンの決め方は [技術スタック選定書](docs/tech-stack.md) にまとめています。バージョンを上げたときは、同じ資料の「3.4 使うバージョン」の表を直してください。
 
 ## 構成図
 
@@ -73,6 +73,7 @@ flowchart LR
 .
 ├── frontend/      画面（React + TypeScript + Vite）※これから作る
 ├── backend/       サーバー（Java + Spring Boot）と開発用 DB の設定 ※これから作る
+├── infra/         AWS の環境を作る Terraform ※これから作る
 ├── docs/          要件定義書・設計資料
 │   └── features/  機能ごとの機能定義書（F1〜F9）
 ├── .claude/       Claude Code の設定・フック・スキル
@@ -104,6 +105,7 @@ flowchart LR
 | [データベース設計書](docs/database.md) | ER図、テーブル定義、タイムライン・検索の取り出し方 |
 | [技術スタック選定書](docs/tech-stack.md) | 使う技術と選んだ理由、比べた候補 |
 | [インフラ構成書](docs/infra.md) | AWS の構成図、ネットワーク、主な設定、費用の注意 |
+| [API設計書](docs/api.md) | API の一覧と詳細、ログインの仕組み、環境変数、フォルダ構成 |
 
 ## 開発の進め方
 
