@@ -1,0 +1,301 @@
+/* reizutaimurain プロトタイプの見た目。本番で使う Material UI に近い色と形にしている */
+
+:root {
+  --primary: #1976d2;
+  --primary-dark: #115293;
+  --danger: #c62828;
+  --text: #1f2328;
+  --muted: #5f6b76;
+  --border: #e0e4e8;
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --like: #d81b60;
+  --radius: 8px;
+  --focus: 0 0 0 3px rgba(25, 118, 210, 0.4);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.6;
+}
+
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+
+#app {
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: 80vh;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+/* ---------- ボタン ---------- */
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 18px;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+}
+.btn:hover:not(:disabled) { background: var(--primary-dark); }
+.btn-danger { background: var(--danger); }
+.btn-danger:hover:not(:disabled) { background: #8e0000; }
+
+.btn-outline {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.btn-outline:hover:not(:disabled) { background: var(--bg); }
+
+.btn-text {
+  border: none;
+  background: none;
+  color: var(--primary);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.btn-text:hover:not(:disabled) { background: rgba(25, 118, 210, 0.08); }
+.btn-text.danger { color: var(--danger); }
+
+.btn-block { width: 100%; padding: 10px; }
+
+/* フォローボタン（F8） */
+.follow-btn { min-width: 112px; }
+.follow-btn.following { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.follow-btn.following:hover { color: var(--danger); border-color: var(--danger); background: #fff5f5; }
+
+/* ---------- ヘッダー ---------- */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid var(--border);
+}
+.logo { font-weight: 700; font-size: 1.15rem; color: var(--text); margin-right: auto; }
+.menu { position: relative; }
+.menu-button { border: none; background: none; padding: 0; border-radius: 50%; }
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  min-width: 180px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  padding: 4px 0;
+}
+.menu-list a, .menu-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 16px;
+  border: none;
+  background: none;
+  color: var(--text);
+}
+.menu-list a:hover, .menu-list button:hover { background: var(--bg); text-decoration: none; }
+
+/* ---------- ページの共通部品 ---------- */
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.notice { padding: 32px 16px; text-align: center; color: var(--muted); }
+.notice p { margin: 0 0 12px; }
+
+.more { padding: 12px; text-align: center; border-bottom: 1px solid var(--border); }
+
+.muted { color: var(--muted); }
+.error { color: var(--danger); font-size: 0.875rem; margin: 4px 0 0; }
+
+/* ---------- アイコン ---------- */
+.avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+}
+.avatar.small { width: 36px; height: 36px; font-size: 0.9rem; }
+.avatar.large { width: 88px; height: 88px; font-size: 2rem; }
+
+/* ---------- 入力フォーム ---------- */
+.form { padding: 24px 16px; display: grid; gap: 16px; max-width: 420px; margin: 0 auto; }
+.form h1 { margin: 0; text-align: center; font-size: 1.5rem; }
+.field label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+.field input, .field textarea, .textarea {
+  width: 100%;
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid #c4c9ce;
+  border-radius: 4px;
+  background: var(--surface);
+}
+.field input:focus, .field textarea:focus, .textarea:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus); }
+.field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--danger); }
+.field .hint { font-size: 0.8rem; color: var(--muted); margin: 4px 0 0; }
+.form-links { text-align: center; font-size: 0.9rem; }
+.demo-hint { background: #e8f1fb; border-radius: var(--radius); padding: 8px 12px; font-size: 0.85rem; }
+
+/* 投稿フォーム（S3）・コメント欄（S4） */
+.compose { display: flex; gap: 12px; padding: 16px; border-bottom: 1px solid var(--border); }
+.compose-main { flex: 1; min-width: 0; }
+.textarea { resize: vertical; min-height: 72px; }
+.compose-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.compose-bar .spacer { flex: 1; }
+.counter { font-size: 0.85rem; color: var(--muted); }
+.counter.over { color: var(--danger); font-weight: 700; }
+.previews { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.preview { position: relative; }
+.preview img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); }
+.preview button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  line-height: 1;
+}
+
+/* ---------- タブ ---------- */
+.tabs { display: flex; border-bottom: 1px solid var(--border); }
+.tabs a {
+  flex: 1;
+  text-align: center;
+  padding: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.tabs a:hover { background: var(--bg); text-decoration: none; }
+.tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--primary); }
+
+/* ---------- 投稿 ---------- */
+.post { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.post-main { flex: 1; min-width: 0; }
+.post-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.post-head .name { font-weight: 700; color: var(--text); }
+.post-head .username, .post-head .time { color: var(--muted); font-size: 0.9rem; }
+.post-head .owner-actions { margin-left: auto; }
+.post-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post.clickable .post-body { cursor: pointer; }
+.post-date { color: var(--muted); font-size: 0.9rem; margin: 8px 0 0; }
+
+.images { display: grid; gap: 4px; margin-top: 8px; border-radius: 12px; overflow: hidden; }
+.images.count-2, .images.count-3, .images.count-4 { grid-template-columns: 1fr 1fr; }
+.images button { padding: 0; border: none; background: none; display: block; }
+.images img { width: 100%; height: 100%; object-fit: cover; display: block; aspect-ratio: 4 / 3; }
+.images.count-1 img { aspect-ratio: 16 / 9; }
+
+.post-actions { display: flex; gap: 24px; margin-top: 8px; }
+.post-actions a, .post-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  border: none;
+  background: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.post-actions a:hover { color: var(--primary); text-decoration: none; }
+.like-btn:hover { color: var(--like); }
+.like-btn[aria-pressed="true"] { color: var(--like); font-weight: 700; }
+.like-icon { font-size: 1.1rem; }
+
+.edit-area { margin-top: 4px; }
+
+/* ---------- コメント ---------- */
+.comment { display: flex; gap: 10px; padding: 10px 16px 10px 32px; border-bottom: 1px solid var(--border); }
+
+/* ---------- プロフィール ---------- */
+.profile { padding: 16px; border-bottom: 1px solid var(--border); }
+.profile-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.profile h2 { margin: 12px 0 0; font-size: 1.3rem; }
+.profile .bio { white-space: pre-wrap; margin: 8px 0; overflow-wrap: anywhere; }
+.counts { display: flex; gap: 16px; }
+.counts a { color: var(--muted); }
+.counts strong { color: var(--text); }
+
+/* ---------- ユーザーの一覧（S7・S8） ---------- */
+.user-row { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.user-row-main { flex: 1; min-width: 0; }
+.user-row-main a { color: inherit; }
+.user-row-main .name { font-weight: 700; }
+.user-row-main .bio-line { color: var(--muted); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+
+.search-form { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.search-input { position: relative; flex: 1; }
+.search-input span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.search-input input { width: 100%; font: inherit; padding: 8px 12px 8px 28px; border: 1px solid #c4c9ce; border-radius: 999px; }
+.search-input input:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus); }
+.result-title { padding: 8px 16px; margin: 0; font-size: 0.9rem; color: var(--muted); border-bottom: 1px solid var(--border); }
+
+/* ---------- モーダル・お知らせ ---------- */
+.dialog { border: none; border-radius: 12px; padding: 20px; max-width: min(420px, 90vw); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25); }
+.dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialog p { margin: 0 0 16px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.image-dialog { max-width: min(900px, 95vw); }
+.image-dialog img { display: block; max-width: 100%; max-height: 75vh; margin: 0 auto 12px; border-radius: var(--radius); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: #323232;
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.toast.show { opacity: 1; }
+
+.mock-footer { max-width: 640px; margin: 0 auto; padding: 16px; text-align: center; color: var(--muted); font-size: 0.8rem; }
+.mock-footer p { margin: 0 0 4px; }
+
+@media (max-width: 480px) {
+  .post-actions { gap: 12px; }
+  .comment { padding-left: 16px; }
+}

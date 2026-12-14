@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>reizutaimurain（プロトタイプ）</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!--
+    reizutaimurain のプロトタイプ（モック）。
+    画面設計書（docs/screens.md）の S1〜S8 と、機能定義書（docs/features/）の動きを、
+    サーバーなしで確かめるための見本。データはこのブラウザの localStorage にだけ保存する。
+  -->
+  <div id="app"></div>
+
+  <footer class="mock-footer">
+    <p>これはプロトタイプ（見本）です。データはこのブラウザにだけ保存されます。</p>
+    <button type="button" class="btn-text" id="reset-data">見本のデータに戻す</button>
+  </footer>
+
+  <!-- 確認のモーダル（削除など） -->
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-message">
+    <p id="confirm-message"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn-text" data-answer="cancel">キャンセル</button>
+      <button type="button" class="btn btn-danger" data-answer="ok">OK</button>
+    </div>
+  </dialog>
+
+  <!-- 画像の拡大のモーダル（F4-3） -->
+  <dialog id="image-dialog" class="dialog image-dialog" aria-label="画像の拡大">
+    <img id="image-dialog-img" alt="">
+    <div class="dialog-actions">
+      <button type="button" class="btn-text" data-close>閉じる</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
