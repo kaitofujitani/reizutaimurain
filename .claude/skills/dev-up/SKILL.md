@@ -5,7 +5,7 @@ description: このリポジトリの開発用サーバー（DB 5432・バック
 
 # 開発用サーバーの起動・停止（/dev-up）
 
-> `frontend/`・`backend/` ができる前は使えない。作ったら、下の手順のコマンド（特に手順 4 の確認の URL）が実際の作りと合っているかを確かめて直す。
+> `backend/` はできている。`frontend/` はまだないので、手順 5・6 は飛ばし、バックエンドの起動まで行う。`frontend/` を作ったら、手順 5 のコマンドが実際の作りと合っているかを確かめて直す。
 
 ## なぜポートを固定するのか
 
@@ -34,7 +34,7 @@ description: このリポジトリの開発用サーバー（DB 5432・バック
    - プロセスを止める操作が権限の設定で拒否されたら、ほかのやり方で回り込まない。ユーザーに `bash .claude/skills/dev-up/free-ports.sh` を自分のターミナルで実行してもらい、終わったら手順 3 から続ける
 3. **DB を起動する**: `cd backend && docker compose up -d --wait`
 4. **バックエンドを起動する**: `cd backend && ./gradlew bootRun` を**バックグラウンドで**実行する（終わらないコマンドなので、前面で実行すると止まってしまう）。
-   - `curl -s -o /dev/null -w '%{http_code}' localhost:8080/actuator/health` が `200` を返すまで待つ（最大 3 分。初回はビルドで時間がかかる）
+   - `curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/me` が `401`（ログインしていない）を返すまで待つ（最大 3 分。初回はビルドで時間がかかる）。`000` はまだ起動中
 5. **画面を起動する**: `node_modules` がなければ、先に `cd frontend && npm install` を実行する。そのあと `cd frontend && npm run dev` を**バックグラウンドで**実行し、`curl -s -o /dev/null -w '%{http_code}' localhost:5173/` が `200` を返すまで待つ。
 6. **ブラウザで開く**: `open http://localhost:5173`
 

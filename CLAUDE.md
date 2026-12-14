@@ -10,7 +10,14 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 
 ## 実行・確認
 
-（技術が決まったら書く：起動・テスト・lint・ビルドのコマンド、開発用サーバーのポート）
+バックエンドのコマンドは `backend/` で実行する。画面（`frontend/`）はまだない。
+
+| やること | コマンド |
+|---|---|
+| 開発用の DB を起動 | `docker compose up -d --wait`（Docker Desktop が動いていること） |
+| サーバーを起動（8080） | `./gradlew bootRun`。起動の確認は `curl localhost:8080/api/me` が `401` を返すこと |
+| テスト | `./gradlew test`（Testcontainers が PostgreSQL 17 を Docker で動かす。Docker が必要） |
+| テストとビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
 
 - 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.claude/hooks/guard-ports.sh` が止める
 - 開発用サーバーのポートは固定する。使われていても別のポートで起動しない。使っているプロセスを表示してから止め、決まったポートで起動し、止めたものはユーザーに伝える
@@ -27,7 +34,15 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 
 ## アーキテクチャ
 
-（実装が進んだら書く：状態の持ち方、データの流れ、主なファイルの役割）
+バックエンド（`backend/src/main/java/com/example/reizutaimurain/`）は Controller → Service → Repository の層に分ける（[API設計書](docs/api.md)「1.2」「1.3」）。
+
+- **DB の読み書きは MyBatis**。`repository/` に Mapper のインターフェース、SQL は `src/main/resources/mapper/*.xml` に書く。値は `#{}` で渡し、`${}` で SQL に埋め込まない。Spring Data JPA・jOOQ は使わない
+- **テーブルは Flyway** で作る（`src/main/resources/db/migration/V<番号>__<説明>.sql`）。一度 main に入った SQL ファイルは書き換えず、変更は新しい番号のファイルで足す
+- **ログイン**は Spring Security のセッション方式。ログイン状態は Spring Session JDBC で `spring_session` テーブルに持つ。ログインと登録は `AuthController` が JSON で受け、`SecurityConfig` の `SessionAuthenticationStrategy` でセッションの番号と CSRF のトークンを作り直してから保存する。ログアウトは `SecurityConfig` の `logout`
+- セッションに入るのは `security/LoginUser`（ユーザーの id だけ）。表示名などは必要なときに DB から読む
+- **エラー**は `controller/ApiExceptionHandler` で `{ "error": …, "fields": {…} }` の形にそろえる。ログインしていない（401）・CSRF（403）は `SecurityConfig` が同じ形で返す
+- **文字数**は見た目の1文字で数える（`validation/TextLength`、`@GraphemeLength`）。そのため文字数を数える列は `text` にする
+- **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）
 
 ## Git 運用ルール（厳守）
 

@@ -40,7 +40,7 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 | 要件定義 | 完了（[要件定義書](docs/requirements.md) 版数 1.1） |
 | 設計 | 画面・データベース・技術・インフラ・API の設計まで完了 |
 | プロトタイプ | 完了。HTML・CSS・JavaScript だけで、全8画面と F1〜F9 の動きを確かめられる（[mock/](mock/index.html)） |
-| 開発 | これから（機能ごとに Issue → PR で進める） |
+| 開発 | 進行中。バックエンドのユーザー登録・ログイン（F1）ができた。画面はこれから |
 | 公開 | これから（AWS に公開する予定） |
 
 ## 使う技術
@@ -48,7 +48,7 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 | 区分 | 技術 |
 |---|---|
 | フロントエンド（画面） | React 19 + TypeScript 5.9 + Vite 7 + Material UI 7（React Router） |
-| バックエンド（サーバー） | Java 25 + Spring Boot 4.0（Spring Security・Spring Session JDBC・Spring Data JPA・Flyway）+ Gradle |
+| バックエンド（サーバー） | Java 25 + Spring Boot 4.0（Spring Security・Spring Session JDBC・MyBatis・Flyway）+ Gradle |
 | データベース | PostgreSQL 17（開発は Docker、本番は AWS RDS） |
 | 画像の保存先 | AWS S3（開発は S3 と同じ使い方ができる MinIO を Docker で動かす） |
 | インフラ | AWS（EC2 + RDS + ALB + S3）+ Terraform |
@@ -74,12 +74,12 @@ flowchart LR
 .
 ├── mock/          プロトタイプ（HTML・CSS・JavaScript だけで動く画面の見本）
 ├── frontend/      画面（React + TypeScript + Vite）※これから作る
-├── backend/       サーバー（Java + Spring Boot）と開発用 DB の設定 ※これから作る
+├── backend/       サーバー（Java + Spring Boot）と開発用 DB の設定（compose.yaml）
 ├── infra/         AWS の環境を作る Terraform ※これから作る
 ├── docs/          要件定義書・設計資料
 │   └── features/  機能ごとの機能定義書（F1〜F9）
 ├── .claude/       Claude Code の設定・フック・スキル
-└── .github/       Issue・PR のテンプレート
+└── .github/       Issue・PR のテンプレート、CI（GitHub Actions）
 ```
 
 ## 動かし方
@@ -96,9 +96,24 @@ open mock/index.html
 - 投稿・いいね・フォローなどのデータは、このブラウザの中（localStorage）にだけ保存されます。画面の一番下の「見本のデータに戻す」で最初の状態に戻せます
 - 本番と同じく、ブラウザを閉じるか30分操作しないとログアウトします
 
-### 本番のアプリ
+### 本番のアプリ（バックエンド）
 
-開発を始めたら、ここに起動の手順を書きます。ポートは次のように固定する予定です。
+今はバックエンドの、ユーザー登録・ログイン（F1）の API だけができています。画面はまだありません。
+
+必要なもの：Java 25、Docker Desktop。
+
+```sh
+cd backend
+docker compose up -d --wait   # 開発用の PostgreSQL（5432）を起動
+./gradlew bootRun             # サーバー（8080）を起動。テーブルは Flyway が作る
+```
+
+- 動いているかは `curl -i localhost:8080/api/me` で確かめます（ログインしていないので `401` が返れば正常）
+- テストは `./gradlew test` です。本物の PostgreSQL を Docker で動かしてテストするので、Docker Desktop を起動しておいてください
+- DB の接続先は環境変数 `DB_URL`・`DB_USERNAME`・`DB_PASSWORD` で変えられます。未設定なら開発用の DB につなぎます
+- 使える API は [API設計書](docs/api.md) の A1〜A4 です
+
+ポートは次のように固定しています。
 
 | 対象 | ポート |
 |---|---|
