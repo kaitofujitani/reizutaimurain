@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>reizutaimurain（プロトタイプ）</title>
+  <title>RaiseTL（プロトタイプ）</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,6 +27,9 @@
       <button type="button" class="btn btn-danger" data-answer="ok">OK</button>
     </div>
   </dialog>
+
+  <!-- 投稿の編集のモーダル（F3-4）。中身は app.js の openEditDialog で作る -->
+  <dialog id="edit-dialog" class="dialog edit-dialog" aria-labelledby="edit-title"></dialog>
 
   <!-- 画像の拡大のモーダル（F4-3） -->
   <dialog id="image-dialog" class="dialog image-dialog" aria-label="画像の拡大">

@@ -93,30 +93,39 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   background: rgba(255, 255, 255, 0.95);
   border-bottom: 1px solid var(--border);
 }
-.logo { font-weight: 700; font-size: 1.15rem; color: var(--text); margin-right: auto; }
-.menu { position: relative; }
-.menu-button { border: none; background: none; padding: 0; border-radius: 50%; }
-.menu-list {
-  position: absolute;
-  right: 0;
-  top: 44px;
-  min-width: 180px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  padding: 4px 0;
+/* アプリ名（ヘッダーの左上と、ログイン・登録画面の見出し） */
+.logo {
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+  color: var(--primary);
+  margin-right: auto;
 }
-.menu-list a, .menu-list button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 8px 16px;
+.logo:hover { text-decoration: none; }
+.form h1.logo { margin: 0 auto; font-size: 1.8rem; }
+
+/* ヘッダーの右側：検索・自分のアイコン・ログアウト */
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 1.15rem;
+}
+.icon-btn:hover { background: rgba(25, 118, 210, 0.08); text-decoration: none; }
+.icon-btn .avatar.small { width: 30px; height: 30px; font-size: 0.8rem; }
+.logout-btn {
   border: none;
   background: none;
-  color: var(--text);
+  color: var(--muted);
+  font-size: 0.9rem;
+  padding: 6px 8px;
+  border-radius: 4px;
 }
-.menu-list a:hover, .menu-list button:hover { background: var(--bg); text-decoration: none; }
+.logout-btn:hover { color: var(--text); background: var(--bg); }
 
 /* ---------- ページの共通部品 ---------- */
 .page-title {
@@ -241,7 +250,6 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .like-btn[aria-pressed="true"] { color: var(--like); font-weight: 700; }
 .like-icon { font-size: 1.1rem; }
 
-.edit-area { margin-top: 4px; }
 
 /* ---------- コメント ---------- */
 .comment { display: flex; gap: 10px; padding: 10px 16px 10px 32px; border-bottom: 1px solid var(--border); }
@@ -274,6 +282,11 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dialog p { margin: 0 0 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.edit-dialog { width: min(560px, 92vw); max-width: none; }
+.dialog-title { margin: 0 0 12px; font-size: 1.1rem; }
+.dialog .dialog-note { margin: 6px 0 12px; font-size: 0.85rem; }
+.dialog-actions { align-items: center; }
+.dialog-actions .spacer { flex: 1; }
 .image-dialog { max-width: min(900px, 95vw); }
 .image-dialog img { display: block; max-width: 100%; max-height: 75vh; margin: 0 auto 12px; border-radius: var(--radius); }
 
