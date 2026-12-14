@@ -159,6 +159,21 @@ DB は PostgreSQL を前提とする。
 
 > 「A が B をフォローしている」を1行で表す。フォロー中の一覧は `follower_id = A`、フォロワーの一覧は `followee_id = A` で取り出せるので、1つのテーブルで両方向を表せる。
 
+### login_attempts（ログインの失敗回数）
+
+[API設計書](api.md)「5.3 ログインの失敗が続いたとき」に使う。ほかのテーブルとはつながらないので、ER図には載せない。
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| email | varchar(255) | × | PK | 小文字にそろえたメールアドレス。登録されていないアドレスも記録する |
+| failed_count | integer | × | | 続けて失敗した回数。成功したら行を消す |
+| locked_until | timestamptz | ○ | | この日時までログインできない。制限していなければ NULL |
+| updated_at | timestamptz | × | | |
+
+### spring_session・spring_session_attributes（ログイン状態）
+
+Spring Session JDBC が使うテーブル。中身は Spring Session が決めた形のまま使い、作成の SQL は Spring Session に付いているものを Flyway の SQL ファイルに写す（[API設計書](api.md)「5. ログインの仕組み」）。
+
 ## 3. 件数・一覧の取り出し方
 
 コメント数・いいね数は、まずは**集計で求める**方針にする（データの食い違いが起きず、学習用にはシンプル）。
