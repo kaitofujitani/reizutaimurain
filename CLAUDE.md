@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 概要
 
-reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキスト中心のタイムライン型 SNS。複数ユーザーが使う前提で、投稿・コメント・いいね・画像投稿を備え、インプレッション数の表示とリツイート機能はあえて作らない。技術は React（画面）・Spring Boot（API）・PostgreSQL（DB）で、画面とサーバーを分ける。
+reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキスト中心のタイムライン型 SNS。複数ユーザーが使う前提で、投稿・コメント・いいね・画像投稿・フォロー・ユーザー検索を備え、インプレッション数の表示とリツイート機能はあえて作らない。技術は React + TypeScript（画面）・Spring Boot + Java（API）・PostgreSQL（DB）・AWS S3（画像保存）で、画面とサーバーを分ける。
 
-要件は [docs/01_requirements.md](docs/01_requirements.md) にまとめ、詳細は docs/ 内の別の資料に分けてある（一覧は [docs/README.md](docs/README.md)）。機能を足すときは、まず要件定義書と関係する資料に食い違わないかを確認し、変更したら該当する資料も更新する。
+要件は [docs/requirements.md](docs/requirements.md) にまとめ、詳細は docs/ 内の別の資料に分けてある（一覧は [docs/README.md](docs/README.md)）。機能を足すときは、まず要件定義書と関係する資料に食い違わないかを確認し、変更したら該当する資料も更新する。
 
 ## 実行・確認
 
 （技術が決まったら書く：起動・テスト・lint・ビルドのコマンド、開発用サーバーのポート）
 
+- 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.claude/hooks/guard-ports.sh` が止める
 - 開発用サーバーのポートは固定する。使われていても別のポートで起動しない。使っているプロセスを表示してから止め、決まったポートで起動し、止めたものはユーザーに伝える
 
 ## アーキテクチャ

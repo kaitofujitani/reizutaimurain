@@ -1,0 +1,222 @@
+# データベース設計書：reizutaimurain（仮）
+
+| 項目 | 内容 |
+|---|---|
+| 関連資料 | [要件定義書](requirements.md)、[機能一覧](features.md) |
+| 更新日 | 2026-12-14 |
+
+## 1. ER図
+
+```mermaid
+erDiagram
+    users ||--o{ follows : "フォローする"
+    users ||--o{ follows : "フォローされる"
+    users ||--o{ posts : "投稿する"
+    users ||--o{ comments : "コメントする"
+    users ||--o{ likes : "いいねする"
+    posts ||--o{ post_images : "画像を持つ"
+    posts ||--o{ comments : "コメントされる"
+    posts ||--o{ likes : "いいねされる"
+
+    users {
+        bigint id PK
+        varchar username UK "@で表示するID"
+        varchar display_name
+        varchar email UK
+        varchar password_hash "ハッシュ化したパスワード"
+        varchar bio "自己紹介"
+        varchar avatar_url "アイコン画像の S3 オブジェクトキー"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    posts {
+        bigint id PK
+        bigint user_id FK
+        varchar body "最大280文字"
+        timestamptz edited_at "本文を編集した日時"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    post_images {
+        bigint id PK
+        bigint post_id FK
+        varchar image_url "S3 オブジェクトキー"
+        integer position "表示順 1〜4"
+        timestamptz created_at
+    }
+
+    comments {
+        bigint id PK
+        bigint post_id FK
+        bigint user_id FK
+        varchar body "最大280文字"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    likes {
+        bigint id PK
+        bigint post_id FK
+        bigint user_id FK
+        timestamptz created_at
+    }
+
+    follows {
+        bigint id PK
+        bigint follower_id FK "フォローする人"
+        bigint followee_id FK "フォローされる人"
+        timestamptz created_at
+    }
+```
+
+## 2. テーブル定義
+
+DB は PostgreSQL を前提とする。
+
+- `id` は `bigint GENERATED ALWAYS AS IDENTITY`（自動採番）
+- 日時は `timestamptz`（タイムゾーン付き）で保存し、表示時に日本時間へ変換する
+
+### users（ユーザー）
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | bigint | × | PK | |
+| username | varchar(15) | × | UNIQUE | @で表示するID |
+| display_name | varchar(50) | × | | 表示名 |
+| email | varchar(255) | × | UNIQUE | ログインに使う |
+| password_hash | varchar(255) | × | | ハッシュ化したパスワード（BCrypt） |
+| bio | varchar(160) | ○ | | 自己紹介 |
+| avatar_url | varchar(255) | ○ | | アイコン画像の S3 オブジェクトキー。未設定ならデフォルト画像 |
+| created_at / updated_at | timestamptz | × | | |
+
+ユニーク制約：`lower(username)`、`lower(email)` … 大文字と小文字だけが違う同じ名前・アドレスを登録できないようにする（式に付けるユニークインデックスで作る）
+
+### posts（投稿）
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | bigint | × | PK | |
+| user_id | bigint | × | FK → users.id | 投稿者 |
+| body | varchar(280) | × | | 本文 |
+| edited_at | timestamptz | ○ | | 本文を最後に編集した日時。編集していなければ NULL。NULL でなければ「（編集済み）」と表示する |
+| created_at / updated_at | timestamptz | × | | |
+
+> 「編集済み」の判定に `updated_at` を使わず `edited_at` を分けるのは、本文の編集以外の理由で行が更新されたときに、誤って「編集済み」と表示しないようにするため。
+
+インデックス：`(created_at, id)`（タイムラインの並び替えと続きの読み込み用）、`(user_id, created_at)`（プロフィールの投稿一覧・「フォロー中」タブ用）
+
+### post_images（投稿画像）
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | bigint | × | PK | |
+| post_id | bigint | × | FK → posts.id（投稿削除時に一緒に削除） | |
+| image_url | varchar(255) | × | | 画像の S3 オブジェクトキー（例：`posts/123/1.jpg`）。表示用の URL は API で組み立てる |
+| position | integer | × | CHECK (1〜4) | 表示順 |
+| created_at | timestamptz | × | | |
+
+ユニーク制約：`(post_id, position)`
+
+> 画像を posts に直接持たせず別テーブルにしているのは、1投稿に複数枚（最大4枚）付けられるようにするため。
+
+### comments（コメント）
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | bigint | × | PK | |
+| post_id | bigint | × | FK → posts.id（投稿削除時に一緒に削除） | |
+| user_id | bigint | × | FK → users.id | コメントした人 |
+| body | varchar(280) | × | | 本文 |
+| created_at / updated_at | timestamptz | × | | |
+
+インデックス：`(post_id, created_at)`
+
+### likes（いいね）
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | bigint | × | PK | |
+| post_id | bigint | × | FK → posts.id（投稿削除時に一緒に削除） | |
+| user_id | bigint | × | FK → users.id | いいねした人 |
+| created_at | timestamptz | × | | |
+
+ユニーク制約：`(post_id, user_id)` … 同じ人が同じ投稿に2回いいねできないようにする
+
+### follows（フォロー）
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| id | bigint | × | PK | |
+| follower_id | bigint | × | FK → users.id | フォローする人 |
+| followee_id | bigint | × | FK → users.id | フォローされる人 |
+| created_at | timestamptz | × | | フォローした日時。一覧の並び順に使う |
+
+- ユニーク制約：`(follower_id, followee_id)` … 同じ人を2回フォローできないようにする
+- CHECK 制約：`follower_id <> followee_id` … 自分自身をフォローできないようにする
+- インデックス：`(followee_id, created_at)` … フォロワー一覧・フォロワー数を出す用（`(follower_id, …)` 側はユニーク制約のインデックスを使う）
+
+> 「A が B をフォローしている」を1行で表す。フォロー中の一覧は `follower_id = A`、フォロワーの一覧は `followee_id = A` で取り出せるので、1つのテーブルで両方向を表せる。
+
+## 3. 件数・一覧の取り出し方
+
+コメント数・いいね数は、まずは**集計で求める**方針にする（データの食い違いが起きず、学習用にはシンプル）。
+
+```sql
+-- タイムライン用：投稿ごとのコメント数・いいね数と、自分がいいね済みか
+SELECT
+  p.*,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count,
+  (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id)    AS likes_count,
+  EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = :current_user_id) AS liked_by_me
+FROM posts p
+ORDER BY p.created_at DESC
+LIMIT 20;
+```
+
+投稿数が増えて遅くなったら、posts に `comments_count` / `likes_count` カラムを追加して、作成・削除のたびに増減させる方式（カウンターキャッシュ）を検討する。フォロー数・フォロワー数も同じく、まずは集計で求める。
+
+### 「フォロー中」タブの投稿
+
+自分の投稿と、自分がフォローしている人の投稿を取り出す（件数の列は「すべて」タブと同じなので省略）。
+
+```sql
+SELECT p.*
+FROM posts p
+WHERE p.user_id = :current_user_id
+   OR p.user_id IN (SELECT f.followee_id FROM follows f WHERE f.follower_id = :current_user_id)
+ORDER BY p.created_at DESC
+LIMIT 20;
+```
+
+### ユーザー検索
+
+ユーザー名にキーワードを含むユーザーを、大文字と小文字を区別せずに探す（表示名では探さない）。
+
+```sql
+SELECT u.*
+FROM users u
+WHERE u.username ILIKE '%' || :keyword || '%'
+ORDER BY (lower(u.username) = lower(:keyword)) DESC, lower(u.username)
+LIMIT 20;
+```
+
+- キーワードに含まれる `%` と `_` は、ワイルドカードとして扱われないようにエスケープしてから渡す
+- 前方一致でない部分一致（`'%…%'`）は普通のインデックスが効かない。ユーザーが増えて遅くなったら、PostgreSQL の拡張 `pg_trgm` で `username` に GIN インデックスを付ける
+
+### 続きの読み込み（20件ずつ）
+
+`OFFSET` ではなく、**最後に表示した投稿の `created_at` と `id` を基準に続きを取る**方式（キーセット方式）にする。読み込みの間に新しい投稿が増えても、同じ投稿が2回出たり抜けたりしないため。
+
+```sql
+WHERE (p.created_at, p.id) < (:last_created_at, :last_id)
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT 20;
+```
+
+## 4. 作らないテーブル
+
+- インプレッション（閲覧記録）… 表示しない仕様のため持たない
+- リツイート … 機能自体を作らない
+- 通知・ブロック・ミュート … 今回は作らない（[機能一覧](features.md)「4. 今後の追加候補」）

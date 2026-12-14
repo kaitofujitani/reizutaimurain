@@ -24,7 +24,9 @@
       "Bash(git pull:*)",
       "Bash(git switch:*)",
       "Edit",
-      "Write"
+      "Write",
+      "Bash(docker info *)",
+      "Bash(pgrep -xq \"Docker Desktop\")"
     ],
     "deny": [
       "Bash(rm:*)",
@@ -65,6 +67,10 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-main.sh\""
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-ports.sh\""
           }
         ]
       }
