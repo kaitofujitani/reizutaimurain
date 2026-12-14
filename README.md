@@ -37,8 +37,9 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 
 | 工程 | 状態 |
 |---|---|
-| 要件定義 | 完了（[要件定義書](docs/requirements.md) 版数 1.0） |
+| 要件定義 | 完了（[要件定義書](docs/requirements.md) 版数 1.1） |
 | 設計 | 画面・データベース・技術・インフラ・API の設計まで完了 |
+| プロトタイプ | 完了。HTML・CSS・JavaScript だけで、全8画面と F1〜F9 の動きを確かめられる（[mock/](mock/index.html)） |
 | 開発 | これから（機能ごとに Issue → PR で進める） |
 | 公開 | これから（AWS に公開する予定） |
 
@@ -71,6 +72,7 @@ flowchart LR
 
 ```
 .
+├── mock/          プロトタイプ（HTML・CSS・JavaScript だけで動く画面の見本）
 ├── frontend/      画面（React + TypeScript + Vite）※これから作る
 ├── backend/       サーバー（Java + Spring Boot）と開発用 DB の設定 ※これから作る
 ├── infra/         AWS の環境を作る Terraform ※これから作る
@@ -81,6 +83,20 @@ flowchart LR
 ```
 
 ## 動かし方
+
+### プロトタイプ
+
+サーバーは要りません。`mock/index.html` をブラウザで開くだけで動きます。
+
+```sh
+open mock/index.html
+```
+
+- 見本のアカウント：`yamada@example.com` / `password123`（`sato`・`suzuki`・`koyama`・`yamamoto` も同じパスワード）。新しくユーザー登録もできます
+- 投稿・いいね・フォローなどのデータは、このブラウザの中（localStorage）にだけ保存されます。画面の一番下の「見本のデータに戻す」で最初の状態に戻せます
+- 本番と同じく、ブラウザを閉じるか30分操作しないとログアウトします
+
+### 本番のアプリ
 
 開発を始めたら、ここに起動の手順を書きます。ポートは次のように固定する予定です。
 
