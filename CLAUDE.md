@@ -14,9 +14,9 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 
 | やること | コマンド |
 |---|---|
-| 開発用の DB を起動 | `docker compose up -d --wait`（Docker Desktop が動いていること） |
+| 開発用の DB を起動 | `docker compose up -d --wait`（Docker Desktop が動いていること）。コンテナは `reizutaimurain-db-1`、データはボリューム `reizutaimurain_db-data`（`compose.yaml` の `name` で、同じく `backend/` を持つほかのプロジェクトと名前がぶつからないようにしている） |
 | サーバーを起動（8080） | `./gradlew bootRun`。起動の確認は `curl localhost:8080/api/me` が `401` を返すこと |
-| テスト | `./gradlew test`（Testcontainers が PostgreSQL 17 を Docker で動かす。Docker が必要） |
+| テスト | `./gradlew test`（Testcontainers が PostgreSQL 18 を Docker で動かす。Docker が必要） |
 | テストとビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
 
 - 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.claude/hooks/guard-ports.sh` が止める

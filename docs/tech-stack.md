@@ -3,15 +3,15 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「9. システム構成の概要」） |
-| 更新日 | 2026-12-14 |
+| 更新日 | 2026-12-15 |
 
 **まとめ**
 
 | 区分 | 主な技術 |
 |---|---|
-| フロントエンド | React 19 + TypeScript 5.9 + Vite 7 + Material UI 7 |
-| バックエンド | Java 25 + Spring Boot 4.0 + Gradle |
-| データベース | PostgreSQL 17 |
+| フロントエンド | React 19 + TypeScript 7.0 + Vite 8 + Material UI 7 |
+| バックエンド | Java 25 + Spring Boot 4.1 + Gradle |
+| データベース | PostgreSQL 18 |
 | インフラ | AWS（EC2 + RDS + ALB + S3）+ Terraform |
 
 ## 1. 選ぶときの前提と、重視したこと
@@ -80,20 +80,20 @@ flowchart LR
 
 ### 3.4 使うバージョン
 
-メジャーバージョン（先頭の数字）を次のように決める。細かい番号（`19.x` の `x`）は、開発を始める時点の最新を使う。バージョンを上げたときは、この表だけを直す。
+参考にしているタスク管理アプリ（同じ講義で作ったもの）で実際に動いている版にそろえる（2026-12-15）。設定や書き方をそのまま見比べられ、つまずきにくい。細かい番号（`19.x` の `x`）は、そのとき実際に使っている版を書く。バージョンを上げたときは、この表だけを直す。
 
 | 区分 | 使うもの | バージョン |
 |---|---|---|
 | 画面 | React | 19 |
-| 画面 | TypeScript | 5.9 |
-| 画面 | Vite | 7 |
+| 画面 | TypeScript | 7.0（予定。標準の lint の ESLint〈typescript-eslint〉がまだ 7 に対応していないため、タスク管理アプリと同じく oxlint を使う） |
+| 画面 | Vite | 8 |
 | 画面 | Material UI | 7 |
-| 画面 | Node.js | Vite 7 が動く長期サポート（LTS）版。開発を始めるときに記入する |
+| 画面 | Node.js | Vite 8 が動く長期サポート（LTS）版。画面の開発を始めるときに記入する |
 | サーバー | Java | 25（長期サポート版） |
-| サーバー | Spring Boot | 4.0 |
-| サーバー | Gradle | Spring Boot 4.0 のひな形（Spring Initializr）が使う版 |
+| サーバー | Spring Boot | 4.1（4.1.2。`backend/build.gradle`） |
+| サーバー | Gradle | Spring Boot 4.1 のひな形（Spring Initializr）が使う版（9.9。Groovy の書き方） |
 | サーバー | jjwt | 0.13 |
-| データベース | PostgreSQL | 17（開発の Docker と本番の RDS でそろえる） |
+| データベース | PostgreSQL | 18（開発の Docker・テストの Testcontainers・本番の RDS でそろえる） |
 | AWS | Terraform | 開発を始めるときの最新版を記入する |
 
 ## 4. 比べたもの
