@@ -98,7 +98,7 @@ flowchart TB
 | ALB | ヘルスチェックは Spring Boot の `/actuator/health` | EC2 のアプリが動いているかを確かめる |
 | S3 | パブリックアクセスをすべてブロック。画像は署名付き URL で見せる | 画像の URL を知っているだけの人が、ずっと見られる状態にしない |
 | S3 | オブジェクトキーは `posts/{投稿ID}/{連番}.{拡張子}`、`avatars/{ユーザーID}/{ランダムな文字列}.{拡張子}` | 投稿の削除時にまとめて消しやすくする |
-| 秘密の値 | DB のパスワードなどは Parameter Store（SecureString）に置き、EC2 の起動時に環境変数として渡す | ソースコードや Git に秘密の値を入れない |
+| 秘密の値 | DB のパスワード・JWT の署名の鍵（`JWT_SECRET`）などは Parameter Store（SecureString）に置き、EC2 の起動時に環境変数として渡す | ソースコードや Git に秘密の値を入れない |
 | 費用 | AWS Budgets で月の予算アラートを設定する | 想定外の請求に早く気づく |
 
 ## 6. 画面（React）の置き方
@@ -112,7 +112,7 @@ flowchart TB
 
 | やりたいこと | すること |
 |---|---|
-| EC2 を2台以上にする | Auto Scaling グループにする。ログイン状態は最初から RDS に保存している（Spring Session JDBC。[API設計書](api.md)「5. ログインの仕組み」）ので、どの EC2 でも同じログイン状態を見られる |
+| EC2 を2台以上にする | Auto Scaling グループにする。ログインは JWT で、サーバーにログイン状態を持たない。リフレッシュトークンとログアウトしたトークンは RDS に保存している（[API設計書](api.md)「5. ログインの仕組み」）ので、署名の鍵（`JWT_SECRET`）をそろえれば、どの EC2 でも同じように確かめられる |
 | データベースを止まりにくくする | RDS をマルチ AZ にする |
 | 画像の表示を速くする | S3 の前に CloudFront を置く |
 | NAT Gateway の費用を減らす | Systems Manager などの VPC エンドポイント（インターフェース型）を使い、NAT Gateway をなくす |

@@ -7,7 +7,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /**
- * ログイン中のユーザー。ログイン状態としてセッション（spring_session テーブル）に保存される。
+ * ログイン中のユーザー。アクセストークン（JWT）の中身から、リクエストごとに作る。
  * 表示名などは変わることがあるので持たず、必要なときに id で users から読む。
  */
 public class LoginUser implements UserDetails, CredentialsContainer {
@@ -25,8 +25,7 @@ public class LoginUser implements UserDetails, CredentialsContainer {
     }
 
     /**
-     * Spring Security とセッションが使う「名前」。spring_session.principal_name（100文字まで）に入るので、
-     * 長くなりうるメールアドレスではなく id を返す
+     * Spring Security が使う「名前」。メールアドレスではなく id を返す（JWT の sub と同じ）
      */
     @Override
     public String getUsername() {
@@ -38,7 +37,7 @@ public class LoginUser implements UserDetails, CredentialsContainer {
         return passwordHash;
     }
 
-    /** ログインの確認が終わったら呼ばれる。パスワードのハッシュをセッションに残さない */
+    /** ログインの確認が終わったら呼ばれる。パスワードのハッシュを持ち続けない */
     @Override
     public void eraseCredentials() {
         passwordHash = null;

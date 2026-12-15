@@ -3,7 +3,11 @@ package com.example.reizutaimurain.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.reizutaimurain.TestcontainersConfiguration;
+import com.example.reizutaimurain.security.JwtTokenProvider;
+import com.example.reizutaimurain.service.TokenService;
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * A1〜A4（ユーザー登録・ログイン・ログアウト・ログイン中のユーザー）を、本物の PostgreSQL（Testcontainers）で確かめる。
+ * A1〜A4・A24（ユーザー登録・ログイン・ログアウト・ログイン中のユーザー・トークンの再発行）を、本物の PostgreSQL（Testcontainers）で確かめる。
  * T1〜T5・T21・T25 は要件定義書「12. 受け入れ基準」のサーバー側
  */
 @Import(TestcontainersConfiguration.class)
@@ -34,6 +38,12 @@ class AuthApiTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    TokenService tokenService;
 
     Browser browser;
 
@@ -110,7 +120,8 @@ class AuthApiTest {
             assertThat(result.getResponse().getStatus()).isEqualTo(201);
             assertThat(json(result, "$.username")).isEqualTo(username);
             assertThat(json(result, "$.displayName")).isEqualTo("山田 太郎");
-            assertThat(browser.cookie("SESSION")).isNotBlank();
+            assertThat(browser.cookie("ACCESS_TOKEN")).isNotBlank();
+            assertThat(browser.cookie("REFRESH_TOKEN")).isNotBlank();
 
             MvcResult me = browser.get("/api/me");
             assertThat(me.getResponse().getStatus()).isEqualTo(200);
@@ -138,7 +149,7 @@ class AuthApiTest {
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(json(result, "$.fields.username")).isEqualTo("すでに使われています");
             assertThat(countUsers()).isEqualTo(before);
-            assertThat(browser.cookie("SESSION")).isNull();
+            assertThat(browser.cookie("ACCESS_TOKEN")).isNull();
         }
 
         @Test
@@ -252,7 +263,7 @@ class AuthApiTest {
 
             assertThat(result.getResponse().getStatus()).isEqualTo(401);
             assertThat(json(result, "$.error")).isEqualTo("メールアドレスまたはパスワードが違います");
-            assertThat(browser.cookie("SESSION")).isNull();
+            assertThat(browser.cookie("ACCESS_TOKEN")).isNull();
             assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(401);
         }
 
@@ -273,37 +284,123 @@ class AuthApiTest {
         }
 
         @Test
-        void ログインし直すとセッションの番号が変わり_前の番号は使えない() throws Exception {
-            browser.post("/api/auth/login", loginJson(email, PASSWORD));
-            String first = browser.cookie("SESSION");
-
-            browser.post("/api/auth/login", loginJson(email, PASSWORD));
-            String second = browser.cookie("SESSION");
-            assertThat(second).isNotBlank().isNotEqualTo(first);
-
-            Browser attacker = new Browser(mockMvc);
-            attacker.setCookie("SESSION", first);
-            assertThat(attacker.get("/api/me").getResponse().getStatus()).isEqualTo(401);
-        }
-
-        @Test
         void T25_ブラウザを閉じてCookieが消えるとログアウトした状態になる() throws Exception {
             // Cookie に有効期限が付かないこと（ブラウザを閉じると消えること）は CookieAttributesTest で確かめる
             browser.post("/api/auth/login", loginJson(email, PASSWORD));
             assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(200);
 
-            browser.closeAndReopen(List.of("SESSION", "XSRF-TOKEN"));
+            browser.closeAndReopen(List.of("ACCESS_TOKEN", "REFRESH_TOKEN", "XSRF-TOKEN"));
             assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(401);
         }
 
         @Test
-        void ログイン状態は30分操作がなければ期限切れになる() throws Exception {
+        void リフレッシュトークンはハッシュにして保存する() throws Exception {
             browser.post("/api/auth/login", loginJson(email, PASSWORD));
-            String userId = jdbc.queryForObject("SELECT id::text FROM users WHERE username = ?", String.class, username);
+            String refreshToken = browser.cookie("REFRESH_TOKEN");
 
-            List<Integer> intervals = jdbc.queryForList(
-                    "SELECT max_inactive_interval FROM spring_session WHERE principal_name = ?", Integer.class, userId);
-            assertThat(intervals).isNotEmpty().allMatch(seconds -> seconds == 30 * 60);
+            List<String> hashes = jdbc.queryForList(
+                    "SELECT token_hash FROM refresh_tokens r JOIN users u ON u.id = r.user_id WHERE u.username = ?",
+                    String.class, username);
+            assertThat(hashes).isNotEmpty().doesNotContain(refreshToken).allMatch(hash -> hash.length() == 64);
+        }
+    }
+
+    @Nested
+    class トークンの再発行 {
+
+        String username;
+
+        @BeforeEach
+        void login() throws Exception {
+            username = newUsername();
+            signup(browser, username);
+        }
+
+        @Test
+        void 再発行すると2つのトークンが新しくなり_古いリフレッシュトークンは使えない() throws Exception {
+            String oldAccess = browser.cookie("ACCESS_TOKEN");
+            String oldRefresh = browser.cookie("REFRESH_TOKEN");
+
+            MvcResult result = browser.post("/api/auth/refresh", "");
+            assertThat(result.getResponse().getStatus()).isEqualTo(204);
+            assertThat(browser.cookie("ACCESS_TOKEN")).isNotBlank().isNotEqualTo(oldAccess);
+            assertThat(browser.cookie("REFRESH_TOKEN")).isNotBlank().isNotEqualTo(oldRefresh);
+            assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(200);
+
+            // 使い切ったリフレッシュトークンをもう一度使っても、再発行できない
+            Browser attacker = freshBrowser();
+            attacker.setCookie("REFRESH_TOKEN", oldRefresh);
+            assertThat(attacker.post("/api/auth/refresh", "").getResponse().getStatus()).isEqualTo(401);
+        }
+
+        @Test
+        void アクセストークンの期限が切れたら401で_再発行すると使える() throws Exception {
+            long userId = userId(username);
+            // 6分前に作ったアクセストークン（期限は5分）
+            browser.setCookie("ACCESS_TOKEN", jwtTokenProvider.createAccessToken(userId, Instant.now().minus(Duration.ofMinutes(6))));
+            assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(401);
+
+            assertThat(browser.post("/api/auth/refresh", "").getResponse().getStatus()).isEqualTo(204);
+            assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(200);
+        }
+
+        @Test
+        void Q4_30分操作がなければリフレッシュトークンが切れて再発行できない() throws Exception {
+            // 最後の操作から30分たった状態にする
+            jdbc.update("UPDATE refresh_tokens SET expires_at = now() - interval '1 second' WHERE user_id = ?", userId(username));
+
+            MvcResult result = browser.post("/api/auth/refresh", "");
+            assertThat(result.getResponse().getStatus()).isEqualTo(401);
+            assertThat(json(result, "$.error")).isEqualTo("ログインしてください");
+            assertThat(browser.cookie("REFRESH_TOKEN")).isNull();
+        }
+
+        @Test
+        void 再発行するとリフレッシュトークンの期限が30分後に延びる() throws Exception {
+            browser.post("/api/auth/refresh", "");
+
+            List<Long> secondsLeft = jdbc.queryForList(
+                    "SELECT extract(epoch FROM expires_at - now())::bigint FROM refresh_tokens WHERE user_id = ?",
+                    Long.class, userId(username));
+            assertThat(secondsLeft).hasSize(1).allMatch(seconds -> seconds > 29 * 60 && seconds <= 30 * 60);
+        }
+
+        @Test
+        void ログイン中にAPIを呼んでもCSRF対策のトークンは変わらず_再発行のあとすぐログアウトできる() throws Exception {
+            String token = browser.cookie("XSRF-TOKEN");
+
+            browser.get("/api/posts");
+            assertThat(browser.post("/api/auth/refresh", "").getResponse().getStatus()).isEqualTo(204);
+            assertThat(browser.cookie("XSRF-TOKEN")).isEqualTo(token);
+
+            assertThat(browser.post("/api/auth/logout", "").getResponse().getStatus()).isEqualTo(204);
+        }
+
+        @Test
+        void リフレッシュトークンがなければ401() throws Exception {
+            Browser other = freshBrowser();
+            assertThat(other.post("/api/auth/refresh", "").getResponse().getStatus()).isEqualTo(401);
+        }
+
+        @Test
+        void 署名が正しくないアクセストークンは使えない() throws Exception {
+            String token = browser.cookie("ACCESS_TOKEN");
+            String[] parts = token.split("\\.");
+            // 中身（ユーザーの id）を書き換えると署名が合わなくなる
+            String forged = parts[0] + "." + parts[1].substring(0, parts[1].length() - 2) + "AA." + parts[2];
+            Browser attacker = freshBrowser();
+            attacker.setCookie("ACCESS_TOKEN", forged);
+            assertThat(attacker.get("/api/me").getResponse().getStatus()).isEqualTo(401);
+        }
+
+        @Test
+        void 期限切れの記録は定期的に消える() throws Exception {
+            jdbc.update("UPDATE refresh_tokens SET expires_at = now() - interval '1 second' WHERE user_id = ?", userId(username));
+
+            tokenService.deleteExpired();
+
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class, userId(username)))
+                    .isZero();
         }
     }
 
@@ -324,19 +421,55 @@ class AuthApiTest {
 
         @Test
         void T21_ログアウトするとログインするまで使えない() throws Exception {
-            String username = newUsername();
-            signup(browser, username);
-            String session = browser.cookie("SESSION");
+            signup(browser, newUsername());
 
             MvcResult result = browser.post("/api/auth/logout", "");
             assertThat(result.getResponse().getStatus()).isEqualTo(204);
-            assertThat(browser.cookie("SESSION")).isNull();
+            assertThat(browser.cookie("ACCESS_TOKEN")).isNull();
+            assertThat(browser.cookie("REFRESH_TOKEN")).isNull();
             assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(401);
+        }
 
-            // 前の Cookie を持ち続けていても、サーバー側のログイン状態は消えている
-            Browser stale = new Browser(mockMvc);
-            stale.setCookie("SESSION", session);
-            assertThat(stale.get("/api/me").getResponse().getStatus()).isEqualTo(401);
+        @Test
+        void ログアウトしたアクセストークンは期限前でもすぐ使えない() throws Exception {
+            signup(browser, newUsername());
+            String accessToken = browser.cookie("ACCESS_TOKEN");
+
+            browser.post("/api/auth/logout", "");
+
+            // ログアウト前にトークンを盗まれていても、もう使えない
+            Browser attacker = freshBrowser();
+            attacker.setCookie("ACCESS_TOKEN", accessToken);
+            assertThat(attacker.get("/api/me").getResponse().getStatus()).isEqualTo(401);
+        }
+
+        @Test
+        void ログアウトしたリフレッシュトークンでは再発行できない() throws Exception {
+            signup(browser, newUsername());
+            String refreshToken = browser.cookie("REFRESH_TOKEN");
+
+            browser.post("/api/auth/logout", "");
+
+            Browser attacker = freshBrowser();
+            attacker.setCookie("REFRESH_TOKEN", refreshToken);
+            assertThat(attacker.post("/api/auth/refresh", "").getResponse().getStatus()).isEqualTo(401);
+        }
+
+        @Test
+        void ほかのブラウザのログインはそのまま使える() throws Exception {
+            String username = newUsername();
+            String email = signup(browser, username);
+            Browser other = freshBrowser();
+            other.post("/api/auth/login", loginJson(email, PASSWORD));
+
+            browser.post("/api/auth/logout", "");
+
+            assertThat(other.get("/api/me").getResponse().getStatus()).isEqualTo(200);
+        }
+
+        @Test
+        void ログインしていなくてもログアウトは成功する() throws Exception {
+            assertThat(browser.post("/api/auth/logout", "").getResponse().getStatus()).isEqualTo(204);
         }
 
         @Test
@@ -347,6 +480,10 @@ class AuthApiTest {
             assertThat(result.getResponse().getStatus()).isEqualTo(403);
             assertThat(browser.get("/api/me").getResponse().getStatus()).isEqualTo(200);
         }
+    }
+
+    private long userId(String username) {
+        return jdbc.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, username);
     }
 
     private int countUsers() {

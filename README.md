@@ -48,13 +48,13 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 | 区分 | 技術 |
 |---|---|
 | フロントエンド（画面） | React 19 + TypeScript 5.9 + Vite 7 + Material UI 7（React Router） |
-| バックエンド（サーバー） | Java 25 + Spring Boot 4.0（Spring Security・Spring Session JDBC・MyBatis・Flyway）+ Gradle |
+| バックエンド（サーバー） | Java 25 + Spring Boot 4.0（Spring Security・jjwt・MyBatis・Flyway）+ Gradle |
 | データベース | PostgreSQL 17（開発は Docker、本番は AWS RDS） |
 | 画像の保存先 | AWS S3（開発は S3 と同じ使い方ができる MinIO を Docker で動かす） |
 | インフラ | AWS（EC2 + RDS + ALB + S3）+ Terraform |
 | 開発ツール | Node.js・npm・Git・GitHub |
 
-ログインは Spring Security のセッション方式です。技術を選んだ理由・比べた候補・バージョンの決め方は [技術スタック選定書](docs/tech-stack.md) にまとめています。バージョンを上げたときは、同じ資料の「3.4 使うバージョン」の表を直してください。
+ログインは JWT です（アクセストークンとリフレッシュトークンを、画面の JavaScript から読めない HttpOnly の Cookie で渡します。ログアウトしたトークンはすぐ使えなくなります）。技術を選んだ理由・比べた候補・バージョンの決め方は [技術スタック選定書](docs/tech-stack.md) にまとめています。バージョンを上げたときは、同じ資料の「3.4 使うバージョン」の表を直してください。
 
 ## 構成図
 
@@ -111,7 +111,8 @@ docker compose up -d --wait   # 開発用の PostgreSQL（5432）を起動
 - 動いているかは `curl -i localhost:8080/api/me` で確かめます（ログインしていないので `401` が返れば正常）
 - テストは `./gradlew test` です。本物の PostgreSQL を Docker で動かしてテストするので、Docker Desktop を起動しておいてください
 - DB の接続先は環境変数 `DB_URL`・`DB_USERNAME`・`DB_PASSWORD` で変えられます。未設定なら開発用の DB につなぎます
-- 使える API は [API設計書](docs/api.md) の A1〜A4 です
+- 使える API は [API設計書](docs/api.md) の A1〜A4（登録・ログイン・ログアウト・ログイン中のユーザー）と A24（トークンの再発行）です
+- アクセストークン（JWT）の署名の鍵は環境変数 `JWT_SECRET`（Base64 で32バイト以上）で渡します。開発で未設定のときは、起動のたびに鍵を作ります。本番では必ず設定してください
 
 ポートは次のように固定しています。
 
