@@ -47,9 +47,9 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 
 | 区分 | 技術 |
 |---|---|
-| フロントエンド（画面） | React 19 + TypeScript 5.9 + Vite 7 + Material UI 7（React Router） |
-| バックエンド（サーバー） | Java 25 + Spring Boot 4.0（Spring Security・jjwt・MyBatis・Flyway）+ Gradle |
-| データベース | PostgreSQL 17（開発は Docker、本番は AWS RDS） |
+| フロントエンド（画面） | React 19 + TypeScript 7.0 + Vite 8 + Material UI 7（React Router） |
+| バックエンド（サーバー） | Java 25 + Spring Boot 4.1（Spring Security・jjwt・MyBatis・Flyway）+ Gradle |
+| データベース | PostgreSQL 18（開発は Docker、本番は AWS RDS） |
 | 画像の保存先 | AWS S3（開発は S3 と同じ使い方ができる MinIO を Docker で動かす） |
 | インフラ | AWS（EC2 + RDS + ALB + S3）+ Terraform |
 | 開発ツール | Node.js・npm・Git・GitHub |

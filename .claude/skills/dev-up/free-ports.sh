@@ -1,13 +1,13 @@
 #!/bin/bash
 # 開発用のポート（画面 5173・バックエンド 8080・DB 5432）を空ける。/dev-up スキルから使う。
 # 使っているプロセス・コンテナを表示してから止める。
-#   引数なし : 5432 がこのプロジェクトの DB（backend-db-1）なら、そのまま使うので止めない
+#   引数なし : 5432 がこのプロジェクトの DB（reizutaimurain-db-1）なら、そのまま使うので止めない
 #   --stop   : このプロジェクトの DB も含めて、すべて止める（開発用サーバーの停止）
 # 空けられなかったポートがあれば exit 1。
 # 注意: macOS 標準の bash（3.2）は "$pid（" のように変数の直後に全角文字があると変数名の一部と読むので、${pid} のように囲む。
 
 PORTS="5173 8080 5432"
-PROJECT_DB_CONTAINER="backend-db-1"
+PROJECT_DB_CONTAINER="reizutaimurain-db-1"
 STOP_ALL=false
 [ "${1:-}" = "--stop" ] && STOP_ALL=true
 
