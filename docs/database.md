@@ -17,6 +17,7 @@ erDiagram
     posts ||--o{ post_images : "画像を持つ"
     posts ||--o{ comments : "コメントされる"
     posts ||--o{ likes : "いいねされる"
+    users ||--o{ refresh_tokens : "ログインする"
 
     users {
         bigint id PK
@@ -171,9 +172,32 @@ DB は PostgreSQL を前提とする。
 | locked_until | timestamptz | ○ | | この日時までログインできない。制限していなければ NULL |
 | updated_at | timestamptz | × | | |
 
-### spring_session・spring_session_attributes（ログイン状態）
+### refresh_tokens（リフレッシュトークン）
 
-Spring Session JDBC が使うテーブル。中身は Spring Session が決めた形のまま使い、作成の SQL は Spring Session に付いているものを Flyway の SQL ファイルに写す（[API設計書](api.md)「5. ログインの仕組み」）。
+[API設計書](api.md)「5. ログインの仕組み」に使う。ログインするたびに1行でき、トークンの再発行のたびに古い行を消して新しい行を作る。ログアウトしたら消す。
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| token_hash | char(64) | × | PK | リフレッシュトークンの SHA-256 のハッシュ（16進64文字）。トークンそのものは保存しない（DB の中身を見られても、トークンとして使えない） |
+| user_id | bigint | × | FK → users.id（ユーザーを消したら一緒に消す） | 持ち主 |
+| expires_at | timestamptz | × | | 期限（作ってから30分）。これを過ぎたら再発行できない |
+| created_at | timestamptz | × | | |
+
+インデックス：`user_id`、`expires_at`（期限切れの行を消すため）
+
+### revoked_access_tokens（ログアウトしたアクセストークン）
+
+[API設計書](api.md)「5. ログインの仕組み」に使う。ログアウトしたアクセストークンの番号を、そのトークンの期限（最大5分）まで記録し、そのあいだ使えないようにする。ほかのテーブルとはつながらないので、ER図には載せない。
+
+| カラム | 型 | NULL | 制約 | 説明 |
+| --- | --- | --- | --- | --- |
+| jti | uuid | × | PK | アクセストークン（JWT）の番号 |
+| expires_at | timestamptz | × | | そのアクセストークンの期限。これを過ぎたら行を消してよい |
+
+インデックス：`expires_at`
+
+- 期限が過ぎた `refresh_tokens`・`revoked_access_tokens` の行は、サーバーが10分ごとに消す
+- 以前のセッション方式で使っていた `spring_session`・`spring_session_attributes` は、Flyway の V3 で消した
 
 ## 3. 件数・一覧の取り出し方
 

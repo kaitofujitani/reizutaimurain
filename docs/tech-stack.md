@@ -61,7 +61,7 @@ flowchart LR
 | Java | プログラミング言語 | Spring Boot で使う標準の言語 |
 | Spring Boot | Web API を作る | 決まっていること（1.1） |
 | Spring Security | ログイン・権限の確認 | Spring Boot の標準の認証の仕組み。パスワードのハッシュ化（BCrypt）と CSRF 対策も用意されている |
-| Spring Session JDBC | ログイン状態の保存 | ログイン状態をデータベースに保存する。サーバーを再起動してもログインが切れず、将来サーバーを2台以上にしても同じログイン状態を見られる |
+| jjwt | アクセストークン（JWT）を作る・確かめる | Java で JWT を扱うときによく使われるライブラリ。JSON の読み書きには jjwt-jackson を使う（Jackson 2。Spring Boot 4 が版を管理している） |
 | MyBatis | データベースの読み書き | SQL を XML ファイルに自分で書き、結果を Java のクラスに詰める。タイムライン・検索など SQL が中心になる処理を、書いた SQL のまま確かめられ、SQL の学習にもなる |
 | Flyway | テーブルの作成・変更の管理 | テーブルの変更を SQL ファイルで順番に残せ、どの環境でも同じ形のデータベースを作れる |
 | AWS SDK for Java | S3 への画像の保存 | AWS 公式のライブラリ |
@@ -92,6 +92,7 @@ flowchart LR
 | サーバー | Java | 25（長期サポート版） |
 | サーバー | Spring Boot | 4.0 |
 | サーバー | Gradle | Spring Boot 4.0 のひな形（Spring Initializr）が使う版 |
+| サーバー | jjwt | 0.13 |
 | データベース | PostgreSQL | 17（開発の Docker と本番の RDS でそろえる） |
 | AWS | Terraform | 開発を始めるときの最新版を記入する |
 
@@ -106,14 +107,14 @@ flowchart LR
 | テーブルの管理 | Flyway | Spring Boot の SQL ファイルの自動実行（`schema.sql`） | 変更の履歴が残らず、すでにあるテーブルを順番に変えていけない |
 | 画面の部品 | Material UI | 部品を自分で作る（CSS のみ）、Tailwind CSS | 部品を一から作ると、タブ・ダイアログ・キーボード操作への配慮などに手間がかかる |
 | AWS の環境の作り方 | Terraform | AWS のコンソールで手作業 | 手作業は手順が残らず、作り直すときに同じ設定を再現しにくい |
-| ログインの方式 | セッション方式 | JWT | ブラウザを閉じたときや30分操作がないときにログアウトさせる仕組みを、サーバー側で確実に作れる。JWT は発行済みのトークンをサーバーから無効にしにくい |
+| ログインの方式 | JWT（HttpOnly の Cookie） | セッション方式、JWT を localStorage に置く | セッション方式は講義の作り方と離れる。localStorage に置くと XSS でトークンを盗まれやすい。JWT の弱点（ログアウトしてもトークンが期限まで使える）は、ログアウトしたトークンを DB に記録して補う |
 
 ## 5. 決めたこと
 
 | 項目 | 決めたこと |
 |---|---|
 | データベースの読み書き | **MyBatis**（Spring Data JPA・jOOQ は使わない） |
-| ログインの方式 | **セッション方式**（Spring Security 標準）。JWT は使わない。ブラウザを閉じたらログアウトする（[要件定義書](requirements.md)「13.1 決めたこと」Q1・Q4） |
+| ログインの方式 | **JWT**（Spring Security＋jjwt 0.13）。アクセストークン（5分）とリフレッシュトークン（30分）を HttpOnly の Cookie で渡す。ブラウザを閉じたら・30分操作がなければログアウトする（[要件定義書](requirements.md)「13.1 決めたこと」Q1・Q4。仕組みは [API設計書](api.md)「5. ログインの仕組み」） |
 | サーバーの置き場所 | **AWS**（ALB・EC2・RDS・S3）。構成は [インフラ構成書](infra.md)（Q3） |
 | AWS の環境を作る方法 | **Terraform**（Q6） |
 

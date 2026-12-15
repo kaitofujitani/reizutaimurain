@@ -38,11 +38,17 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 
 - **DB の読み書きは MyBatis**。`repository/` に Mapper のインターフェース、SQL は `src/main/resources/mapper/*.xml` に書く。値は `#{}` で渡し、`${}` で SQL に埋め込まない。Spring Data JPA・jOOQ は使わない
 - **テーブルは Flyway** で作る（`src/main/resources/db/migration/V<番号>__<説明>.sql`）。一度 main に入った SQL ファイルは書き換えず、変更は新しい番号のファイルで足す
-- **ログイン**は Spring Security のセッション方式。ログイン状態は Spring Session JDBC で `spring_session` テーブルに持つ。ログインと登録は `AuthController` が JSON で受け、`SecurityConfig` の `SessionAuthenticationStrategy` でセッションの番号と CSRF のトークンを作り直してから保存する。ログアウトは `SecurityConfig` の `logout`
-- セッションに入るのは `security/LoginUser`（ユーザーの id だけ）。表示名などは必要なときに DB から読む
+- **ログイン**は JWT（Spring Security＋jjwt）。仕組みは [API設計書](docs/api.md)「5. ログインの仕組み」
+  - アクセストークン（JWT・5分）とリフレッシュトークン（UUID・30分）を、どちらも **HttpOnly の Cookie** で渡す（`security/AuthCookies`）。画面にトークンを保存させない・`Authorization` ヘッダーは使わない
+  - JWT を作る・確かめるのは `security/JwtTokenProvider`。リクエストごとに `security/JwtAuthenticationFilter` が Cookie のアクセストークンを確かめ、ログイン中のユーザーを決める
+  - 発行・再発行・ログアウトは `service/TokenService`。リフレッシュトークンは `refresh_tokens` にハッシュで保存し、再発行のたびに作り直す。ログアウトしたアクセストークンは `revoked_access_tokens` に期限まで記録して断る
+  - ログイン・登録・再発行・ログアウトの API は `AuthController`。ログイン・登録のときだけ CSRF のトークンを作り直す（Spring Security 標準の作り直しは `SecurityConfig` で止めている。止めないと API を呼ぶたびにトークンが消える）
+  - Cookie を使うので CSRF 対策は有効のまま。サーバーに HTTP セッションは作らない（`STATELESS`）
+  - 署名の鍵は環境変数 `JWT_SECRET`。未設定なら起動のたびに作る（開発用）
+- ログイン中のユーザーは `security/LoginUser`（ユーザーの id だけ）。表示名などは必要なときに DB から読む
 - **エラー**は `controller/ApiExceptionHandler` で `{ "error": …, "fields": {…} }` の形にそろえる。ログインしていない（401）・CSRF（403）は `SecurityConfig` が同じ形で返す
 - **文字数**は見た目の1文字で数える（`validation/TextLength`、`@GraphemeLength`）。そのため文字数を数える列は `text` にする
-- **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）
+- **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）。期限切れのアクセストークンは `JwtTokenProvider.createAccessToken(userId, 発行日時)` で作り、リフレッシュトークンの期限切れは DB の `expires_at` を書き換えて再現する
 
 ## Git 運用ルール（厳守）
 

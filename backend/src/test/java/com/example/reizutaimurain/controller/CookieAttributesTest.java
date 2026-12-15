@@ -15,7 +15,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /**
- * Cookie の属性（docs/api.md「5.1 ログイン状態の Cookie」「5.2 CSRF 対策」）を、本物のサーバー（Tomcat）で確かめる。
+ * Cookie の属性（docs/api.md「5.1 トークンの Cookie」「5.2 CSRF 対策」）を、本物のサーバー（Tomcat）で確かめる。
  * MockMvc は Set-Cookie の属性を本物どおりに組み立てないため、ここだけ HTTP で呼ぶ
  */
 @Import(TestcontainersConfiguration.class)
@@ -36,25 +36,38 @@ class CookieAttributesTest {
     }
 
     @Test
-    void T25_ログインのCookieは有効期限なし_HttpOnly_SameSiteはLax() throws Exception {
-        String session = signupAndGetSessionCookie(null);
+    void T25_トークンのCookieは有効期限なし_HttpOnly_SameSiteはLax() throws Exception {
+        HttpResponse<String> response = signup(null);
 
-        assertThat(session).contains("HttpOnly").contains("SameSite=Lax");
-        // 有効期限を付けない：ブラウザを閉じると消え、ログアウトした状態になる（要件定義書 Q4）
-        assertThat(session).doesNotContain("Max-Age").doesNotContain("Expires");
-        // 開発中の http では Secure を付けない
-        assertThat(session).doesNotContain("Secure");
+        for (String name : List.of("ACCESS_TOKEN", "REFRESH_TOKEN")) {
+            String cookie = setCookie(response, name).orElseThrow();
+            // 画面の JavaScript から読めない（XSS でトークンを盗まれない）
+            assertThat(cookie).contains("HttpOnly").contains("SameSite=Lax");
+            // 有効期限を付けない：ブラウザを閉じると消え、ログアウトした状態になる（要件定義書 Q4）
+            assertThat(cookie).doesNotContain("Max-Age").doesNotContain("Expires");
+            // 開発中の http では Secure を付けない
+            assertThat(cookie).doesNotContain("Secure");
+        }
+    }
+
+    @Test
+    void リフレッシュトークンは再発行とログアウトのAPIにだけ送る() throws Exception {
+        HttpResponse<String> response = signup(null);
+
+        assertThat(setCookie(response, "ACCESS_TOKEN").orElseThrow()).contains("Path=/api");
+        assertThat(setCookie(response, "REFRESH_TOKEN").orElseThrow()).contains("Path=/api/auth");
     }
 
     @Test
     void ALBがHTTPSで受けたときはSecureを付ける() throws Exception {
-        String session = signupAndGetSessionCookie("https");
+        HttpResponse<String> response = signup("https");
 
-        assertThat(session).contains("Secure");
+        assertThat(setCookie(response, "ACCESS_TOKEN").orElseThrow()).contains("Secure");
+        assertThat(setCookie(response, "REFRESH_TOKEN").orElseThrow()).contains("Secure");
     }
 
-    /** A4 で CSRF 対策のトークンを受け取り、新しいユーザーを登録して、SESSION の Set-Cookie の行を返す */
-    private String signupAndGetSessionCookie(String forwardedProto) throws Exception {
+    /** A4 で CSRF 対策のトークンを受け取り、新しいユーザーを登録して、そのレスポンスを返す */
+    private HttpResponse<String> signup(String forwardedProto) throws Exception {
         HttpResponse<String> me = get("/api/me", forwardedProto);
         String token = cookieValue(setCookie(me, "XSRF-TOKEN").orElseThrow());
 
@@ -73,7 +86,7 @@ class CookieAttributesTest {
         HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
 
         assertThat(response.statusCode()).isEqualTo(201);
-        return setCookie(response, "SESSION").orElseThrow();
+        return response;
     }
 
     private HttpResponse<String> get(String path, String forwardedProto) throws Exception {
