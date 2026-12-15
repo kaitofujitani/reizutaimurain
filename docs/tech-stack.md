@@ -87,8 +87,9 @@ flowchart LR
 | 画面 | React | 19 |
 | 画面 | TypeScript | 7.0（予定。標準の lint の ESLint〈typescript-eslint〉がまだ 7 に対応していないため、タスク管理アプリと同じく oxlint を使う） |
 | 画面 | Vite | 8 |
-| 画面 | Material UI | 7 |
-| 画面 | Node.js | Vite 8 が動く長期サポート（LTS）版。画面の開発を始めるときに記入する |
+| 画面 | React Router | 8 |
+| 画面 | Material UI | 7（7.3。`frontend/package.json`） |
+| 画面 | Node.js | 26（長期サポート版。`frontend/.nvmrc`。CI も同じ版を使う） |
 | サーバー | Java | 25（長期サポート版） |
 | サーバー | Spring Boot | 4.1（4.1.2。`backend/build.gradle`） |
 | サーバー | Gradle | Spring Boot 4.1 のひな形（Spring Initializr）が使う版（9.9。Groovy の書き方） |

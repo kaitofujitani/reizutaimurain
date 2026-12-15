@@ -1,0 +1,32 @@
+// 入力のルール（docs/features/f1-auth.md「4. 入力のルール」）。問題がなければ null を返す。
+// サーバーも同じルールで確かめる（backend の SignupRequest）。重複（すでに使われています）はサーバーだけが確かめる
+
+const segmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });
+
+/** 見た目の1文字を1文字として数える（絵文字や結合文字も1文字） */
+export function charCount(text: string): number {
+  return [...segmenter.segment(text)].length;
+}
+
+export function validateUsername(value: string): string | null {
+  return /^[A-Za-z0-9_]{3,15}$/.test(value) ? null : "3〜15文字の英数字と _ で入力してください";
+}
+
+/** 前後の空白は除いて数える */
+export function validateDisplayName(value: string): string | null {
+  const count = charCount(value.trim());
+  return count >= 1 && count <= 50 ? null : "1〜50文字で入力してください";
+}
+
+export function validateEmail(value: string): string | null {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 255
+    ? null
+    : "メールアドレスの形で入力してください";
+}
+
+/** 8文字以上、72バイト以下（BCrypt の上限） */
+export function validatePassword(value: string): string | null {
+  if (value.length < 8) return "8文字以上で入力してください";
+  if (new TextEncoder().encode(value).length > 72) return "長すぎます（半角72文字まで）";
+  return null;
+}

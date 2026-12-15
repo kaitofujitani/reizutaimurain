@@ -10,7 +10,7 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 
 ## 実行・確認
 
-バックエンドのコマンドは `backend/` で実行する。画面（`frontend/`）はまだない。
+バックエンドのコマンドは `backend/`、画面のコマンドは `frontend/` で実行する。
 
 | やること | コマンド |
 |---|---|
@@ -18,6 +18,8 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 | サーバーを起動（8080） | `./gradlew bootRun`。起動の確認は `curl localhost:8080/api/me` が `401` を返すこと |
 | テスト | `./gradlew test`（Testcontainers が PostgreSQL 18 を Docker で動かす。Docker が必要） |
 | テストとビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
+| 画面を起動（5173） | `frontend/` で `npm run dev`。`/api` は Vite が 8080 に転送する（`vite.config.ts`） |
+| 画面の lint・テスト・ビルド | `frontend/` で `npm run lint`（oxlint）・`npm test`（Vitest）・`npm run build`（CI の `.github/workflows/frontend.yml` と同じ） |
 
 - 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.claude/hooks/guard-ports.sh` が止める
 - 開発用サーバーのポートは固定する。使われていても別のポートで起動しない。使っているプロセスを表示してから止め、決まったポートで起動し、止めたものはユーザーに伝える
@@ -49,6 +51,13 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 - **エラー**は `controller/ApiExceptionHandler` で `{ "error": …, "fields": {…} }` の形にそろえる。ログインしていない（401）・CSRF（403）は `SecurityConfig` が同じ形で返す
 - **文字数**は見た目の1文字で数える（`validation/TextLength`、`@GraphemeLength`）。そのため文字数を数える列は `text` にする
 - **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）。期限切れのアクセストークンは `JwtTokenProvider.createAccessToken(userId, 発行日時)` で作り、リフレッシュトークンの期限切れは DB の `expires_at` を書き換えて再現する
+
+画面（`frontend/src/`）は React・TypeScript・Material UI・React Router で作る（[API設計書](docs/api.md)「1.3」）。
+
+- API は `api/` から呼ぶ。`api/client.ts` の `request()` が、`GET` 以外に CSRF のトークン（Cookie `XSRF-TOKEN` の値）をヘッダー `X-XSRF-TOKEN` で付け、`401` が返ったら再発行（A24）して1回だけ呼び直す。トークンは画面で保存しない
+- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログインと、S3 の代わりに「ログイン成功」を出す仮の `HomePage`
+- 入力のルールは `validation.ts`（サーバーと同じルール。重複はサーバーだけが確かめる）
+- テストは Vitest と Testing Library で、`fetch` を偽のサーバーに差し替えて画面の動きを確かめる（`App.test.tsx`）
 
 ## Git 運用ルール（厳守）
 
