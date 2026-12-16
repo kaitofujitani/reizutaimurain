@@ -33,17 +33,21 @@ public class PostService {
     }
 
     /**
-     * 投稿する（A6）。本文は入力どおりに保存する。
+     * 投稿する（A6）。本文は入力どおりに保存する（改行だけは \n にそろえる）。
      * 空白と改行だけの本文は空として扱い、文字数は見た目の1文字を1文字として数える
      */
     @Transactional
     public PostResponse create(long userId, String body) {
-        if (body == null || body.isBlank() || TextLength.graphemes(body) > MAX_BODY_LENGTH) {
+        if (body == null) {
+            throw new InvalidInputException(BODY_MESSAGE);
+        }
+        String text = TextLength.normalizeNewlines(body);
+        if (TextLength.isBlank(text) || TextLength.graphemes(text) > MAX_BODY_LENGTH) {
             throw new InvalidInputException(BODY_MESSAGE);
         }
         Post post = new Post();
         post.setUserId(userId);
-        post.setBody(body);
+        post.setBody(text);
         postMapper.insert(post);
         return PostResponse.from(postMapper.findView(post.getId(), userId).orElseThrow());
     }

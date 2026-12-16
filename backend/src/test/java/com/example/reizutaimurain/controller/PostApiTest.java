@@ -119,6 +119,24 @@ class PostApiTest {
         }
 
         @Test
+        void 改行はLFにそろえて保存する() throws Exception {
+            // multipart/form-data で送ると、ブラウザは改行を \r\n に変える
+            MvcResult result = post(me, "1行目\r\n2行目\r3行目\n4行目");
+            long id = ((Number) json(result, "$.id")).longValue();
+
+            assertThat(json(result, "$.body")).isEqualTo("1行目\n2行目\n3行目\n4行目");
+            assertThat(jdbc.queryForObject("SELECT body FROM posts WHERE id = ?", String.class, id))
+                    .isEqualTo("1行目\n2行目\n3行目\n4行目");
+        }
+
+        @Test
+        void 改行は見た目の1文字と数え_そろえたあとで280文字までなら投稿できる() throws Exception {
+            // 「あ\r\n」を140回で、そろえると280文字
+            assertThat(post(me, "あ\r\n".repeat(140)).getResponse().getStatus()).isEqualTo(201);
+            assertThat(post(me, "あ\r\n".repeat(140) + "あ").getResponse().getStatus()).isEqualTo(400);
+        }
+
+        @Test
         void 見た目の1文字で数えて280文字までは投稿できる() throws Exception {
             // 家族の絵文字は見た目は1文字（Java の length では 8）
             assertThat(post(me, "👨‍👩‍👧".repeat(280)).getResponse().getStatus()).isEqualTo(201);
@@ -127,7 +145,8 @@ class PostApiTest {
 
         @Test
         void T7_空_空白と改行だけ_281文字は400() throws Exception {
-            for (String body : List.of("", "   ", " \n\n ", "あ".repeat(281))) {
+            // 画面（JavaScript の trim()）と同じく、NBSP・全角スペース・U+FEFF も空白として扱う
+            for (String body : List.of("", "   ", " \n\n ", " \r\n\t", "  ", "　", "﻿", "あ".repeat(281))) {
                 MvcResult result = post(me, body);
                 assertThat(result.getResponse().getStatus()).as(body).isEqualTo(400);
                 assertThat(json(result, "$.error")).isEqualTo("1〜280文字で入力してください");
