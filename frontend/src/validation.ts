@@ -1,4 +1,4 @@
-// 入力のルール（docs/features/f1-auth.md「4. 入力のルール」）。問題がなければ null を返す。
+// 入力のルール（docs/features/f1-auth.md・f3-post.md「4. 入力のルール」）。問題がなければ null を返す。
 // サーバーも同じルールで確かめる（backend の SignupRequest）。重複（すでに使われています）はサーバーだけが確かめる
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });
@@ -29,4 +29,12 @@ export function validatePassword(value: string): string | null {
   if (value.length < 8) return "8文字以上で入力してください";
   if (new TextEncoder().encode(value).length > 72) return "長すぎます（半角72文字まで）";
   return null;
+}
+
+/** 投稿・コメントの本文の上限（docs/features/f3-post.md「4. 入力のルール」） */
+export const MAX_POST_LENGTH = 280;
+
+/** 投稿できる本文か。1〜280文字で、空白と改行だけは空として扱う（数えるのは入力どおりの文字数） */
+export function isValidPostBody(value: string): boolean {
+  return value.trim() !== "" && charCount(value) <= MAX_POST_LENGTH;
 }

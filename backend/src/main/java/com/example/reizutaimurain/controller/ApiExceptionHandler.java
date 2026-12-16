@@ -2,6 +2,7 @@ package com.example.reizutaimurain.controller;
 
 import com.example.reizutaimurain.dto.ErrorResponse;
 import com.example.reizutaimurain.service.DuplicateUserException;
+import com.example.reizutaimurain.service.InvalidInputException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -38,6 +39,13 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse duplicate(DuplicateUserException e) {
         return new ErrorResponse("入力に誤りがあります", e.getFields());
+    }
+
+    /** 送られた内容が正しくない（400）。入力欄ごとに分けないエラー（投稿の本文など） */
+    @ExceptionHandler(InvalidInputException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse invalidInput(InvalidInputException e) {
+        return new ErrorResponse(e.getMessage());
     }
 
     /** メールアドレスまたはパスワードが違う（401）。どちらが違うかは教えない */

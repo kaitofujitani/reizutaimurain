@@ -1,10 +1,10 @@
 // 画面の動きのテスト。fetch を偽のサーバーに差し替え、送った API と画面の表示を確かめる
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { Me } from "./types";
+import type { Me, Page, Post } from "./types";
 
 interface Call {
   method: string;
@@ -18,6 +18,26 @@ const YAMADA: Me = { username: "yamada", displayName: "山田 太郎", avatarUrl
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const noContent = () => new Response(null, { status: 204 });
+const emptyPage: Page<Post> = { items: [], nextCursor: null };
+
+let nextPostId = 1000;
+
+/** テスト用の投稿 */
+function makePost(overrides: Partial<Post> = {}): Post {
+  return {
+    id: nextPostId++,
+    author: { username: "sato", displayName: "佐藤 花子", avatarUrl: null },
+    body: "こんにちは",
+    images: [],
+    commentCount: 0,
+    likeCount: 0,
+    likedByMe: false,
+    mine: false,
+    createdAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    editedAt: null,
+    ...overrides,
+  };
+}
 
 /**
  * 偽のサーバー。
@@ -39,7 +59,13 @@ function fakeServer(options: { access?: boolean; refresh?: boolean } = {}) {
     "fetch",
     vi.fn(async (path: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      // 投稿は multipart/form-data（FormData）、ほかは JSON で送ってくる
+      const body =
+        init?.body instanceof FormData
+          ? Object.fromEntries(init.body)
+          : init?.body
+            ? JSON.parse(String(init.body))
+            : undefined;
       const xsrf = (init?.headers as Record<string, string> | undefined)?.["X-XSRF-TOKEN"];
       calls.push({ method, path, body, xsrf });
       const key = `${method} ${path}`;
@@ -71,6 +97,14 @@ function fakeServer(options: { access?: boolean; refresh?: boolean } = {}) {
           state.access = false;
           state.refresh = false;
           return noContent();
+        case "GET /api/posts?tab=all":
+        case "GET /api/posts?tab=following":
+          return state.access ? json(200, emptyPage) : json(401, { error: "ログインしてください" });
+        case "POST /api/posts": {
+          if (!state.access) return json(401, { error: "ログインしてください" });
+          const b = body as { body: string };
+          return json(201, makePost({ author: YAMADA, body: b.body, mine: true, createdAt: new Date().toISOString() }));
+        }
         default:
           return json(404, { error: "見つかりません" });
       }
@@ -79,16 +113,26 @@ function fakeServer(options: { access?: boolean; refresh?: boolean } = {}) {
   return { calls, override, state };
 }
 
+/** 今の URL（パスとクエリ）を画面に出す。タブの切り替えで URL が変わるかを確かめる */
+function CurrentUrl() {
+  const location = useLocation();
+  return <output data-testid="url">{location.pathname + location.search}</output>;
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
+      <CurrentUrl />
     </MemoryRouter>,
   );
 }
 
+/** タイムライン（S3）が開いたか */
+const findTimeline = () => screen.findByRole("heading", { name: "タイムライン" });
+
 describe("S2 ログイン", () => {
-  it("正しいメールアドレスとパスワードでログインすると「ログイン成功」の画面へ移る", async () => {
+  it("正しいメールアドレスとパスワードでログインすると、タイムラインへ移る", async () => {
     const server = fakeServer();
     const user = userEvent.setup();
     renderAt("/login");
@@ -97,8 +141,8 @@ describe("S2 ログイン", () => {
     await user.type(screen.getByLabelText("パスワード"), "password123");
     await user.click(screen.getByRole("button", { name: "ログイン" }));
 
-    expect(await screen.findByRole("heading", { name: "ログイン成功" })).toBeInTheDocument();
-    expect(screen.getByText("ようこそ、山田 太郎（@yamada）さん")).toBeInTheDocument();
+    expect(await findTimeline()).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
     // CSRF のトークンを付けて送っている
     const login = server.calls.find((c) => c.path === "/api/auth/login");
     expect(login).toMatchObject({ method: "POST", xsrf: "before-login", body: { email: "yamada@example.com" } });
@@ -114,7 +158,7 @@ describe("S2 ログイン", () => {
     await user.click(screen.getByRole("button", { name: "ログイン" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("メールアドレスまたはパスワードが違います");
-    expect(screen.queryByText("ログイン成功")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "タイムライン" })).not.toBeInTheDocument();
   });
 
   it("サーバーにつながらなければ、通信の失敗を出す", async () => {
@@ -151,7 +195,7 @@ async function fillSignup(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("S1 ユーザー登録", () => {
-  it("登録すると、ログインした状態で「ログイン成功」の画面へ移る。表示名は前後の空白を除いて送る", async () => {
+  it("登録すると、ログインした状態でタイムラインへ移る。表示名は前後の空白を除いて送る", async () => {
     const server = fakeServer();
     const user = userEvent.setup();
     renderAt("/signup");
@@ -159,7 +203,7 @@ describe("S1 ユーザー登録", () => {
     await fillSignup(user);
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
-    expect(await screen.findByRole("heading", { name: "ログイン成功" })).toBeInTheDocument();
+    expect(await findTimeline()).toBeInTheDocument();
     expect(server.calls.find((c) => c.path === "/api/auth/signup")?.body).toEqual({
       username: "yamada",
       displayName: "山田 太郎",
@@ -213,7 +257,7 @@ describe("S1 ユーザー登録", () => {
 
     expect(await screen.findByText("すでに使われています")).toBeInTheDocument();
     expect(screen.getByLabelText("ユーザー名")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.queryByText("ログイン成功")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "タイムライン" })).not.toBeInTheDocument();
   });
 });
 
@@ -230,9 +274,13 @@ describe("ログイン後の画面", () => {
     const server = fakeServer({ access: false, refresh: true });
     renderAt("/");
 
-    expect(await screen.findByRole("heading", { name: "ログイン成功" })).toBeInTheDocument();
+    expect(await screen.findByText("まだ投稿がありません。最初の投稿をしてみましょう")).toBeInTheDocument();
+    // A4・A5 のどちらも 401 になり、再発行してからそれぞれを呼び直す
     const paths = server.calls.map((c) => `${c.method} ${c.path}`);
-    expect(paths.slice(0, 3)).toEqual(["GET /api/me", "POST /api/auth/refresh", "GET /api/me"]);
+    expect(paths[0]).toBe("GET /api/me");
+    expect(paths).toContain("POST /api/auth/refresh");
+    expect(paths.filter((p) => p === "GET /api/me")).toHaveLength(2);
+    expect(paths.filter((p) => p === "GET /api/posts?tab=all")).toHaveLength(2);
   });
 
   it("ログアウトするとログイン画面へ移る", async () => {
@@ -244,5 +292,145 @@ describe("ログイン後の画面", () => {
 
     await waitFor(() => expect(screen.getByRole("button", { name: "ログイン" })).toBeInTheDocument());
     expect(server.state.access).toBe(false);
+  });
+});
+
+describe("S3 タイムライン", () => {
+  it("「すべて」タブで投稿を新しい順に出す。件数はコメント数・いいね数だけで、本文は文字のまま出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const newer = makePost({ body: "<b>太字にならない</b>\n2行目", commentCount: 3, likeCount: 12, likedByMe: true });
+    const older = makePost({
+      author: YAMADA,
+      body: "古い投稿",
+      createdAt: "2026-12-11T01:00:00Z",
+      editedAt: "2026-12-11T02:00:00Z",
+    });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [newer, older], nextCursor: null });
+    renderAt("/");
+
+    const articles = await screen.findAllByRole("article");
+    expect(articles).toHaveLength(2);
+    const first = within(articles[0]);
+    expect(first.getByText("佐藤 花子")).toBeInTheDocument();
+    expect(first.getByText(/@sato ・/)).toBeInTheDocument();
+    expect(first.getByText("5分前")).toBeInTheDocument();
+    expect(first.getByText((_, el) => el?.textContent === "<b>太字にならない</b>\n2行目")).toBeInTheDocument();
+    expect(articles[0].querySelector("b")).toBeNull();
+    expect(first.getByLabelText("コメント 3件")).toBeInTheDocument();
+    expect(first.getByLabelText("いいね 12件（いいね済み）")).toHaveTextContent("♥ 12");
+    // 編集した投稿は「（編集済み）」、1日以上前は日付で出す
+    expect(within(articles[1]).getByText(/12月11日/)).toBeInTheDocument();
+    expect(articles[1]).toHaveTextContent("（編集済み）");
+    expect(articles[0]).not.toHaveTextContent("（編集済み）");
+    // インプレッション数とリツイートはどこにも出さない（T20）
+    expect(document.body).not.toHaveTextContent(/インプレッション|リツイート/);
+  });
+
+  it("投稿すると一番上に足し、フォームを空に戻す。本文は multipart/form-data で送る", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [makePost({ body: "前からある投稿" })], nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const input = await screen.findByLabelText("投稿の本文");
+    await user.type(input, "今日はいい天気！");
+    expect(screen.getByText("8/280")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "投稿" }));
+
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2));
+    expect(screen.getAllByRole("article")[0]).toHaveTextContent("今日はいい天気！");
+    expect(input).toHaveValue("");
+    expect(screen.getByText("0/280")).toBeInTheDocument();
+    const create = server.calls.find((c) => c.method === "POST" && c.path === "/api/posts");
+    expect(create).toMatchObject({ body: { body: "今日はいい天気！" } });
+    expect(create?.xsrf).toBeTruthy();
+  });
+
+  it("T7 空・空白と改行だけ・281文字以上のときは「投稿」を押せない", async () => {
+    fakeServer({ access: true, refresh: true });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const input = await screen.findByLabelText("投稿の本文");
+    const button = screen.getByRole("button", { name: "投稿" });
+    expect(button).toBeDisabled();
+
+    await user.type(input, "  {Enter}  ");
+    expect(button).toBeDisabled();
+
+    await user.clear(input);
+    await user.click(input);
+    await user.paste("あ".repeat(280));
+    expect(button).toBeEnabled();
+
+    await user.type(input, "い");
+    expect(screen.getByText("281/280")).toBeInTheDocument();
+    expect(button).toBeDisabled();
+  });
+
+  it("絵文字は見た目の1文字として数える", async () => {
+    fakeServer({ access: true, refresh: true });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.click(await screen.findByLabelText("投稿の本文"));
+    await user.paste("👨‍👩‍👧👍");
+    expect(screen.getByText("2/280")).toBeInTheDocument();
+  });
+
+  it("投稿に失敗したら、理由を出して入力は残す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["POST /api/posts"] = () => json(400, { error: "1〜280文字で入力してください" });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const input = await screen.findByLabelText("投稿の本文");
+    await user.type(input, "こんにちは");
+    await user.click(screen.getByRole("button", { name: "投稿" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("1〜280文字で入力してください");
+    expect(input).toHaveValue("こんにちは");
+  });
+
+  it("「フォロー中」タブに切り替えると URL が変わり、そのタブの投稿を読み込む", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["GET /api/posts?tab=following"] = () =>
+      json(200, { items: [makePost({ body: "フォローしている人の投稿" })], nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    expect(await screen.findByText("まだ投稿がありません。最初の投稿をしてみましょう")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "フォロー中" }));
+
+    expect(await screen.findByText("フォローしている人の投稿")).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/?tab=following");
+    expect(screen.getByRole("tab", { name: "フォロー中" })).toHaveAttribute("aria-selected", "true");
+    expect(server.calls.some((c) => c.path === "/api/posts?tab=following")).toBe(true);
+  });
+
+  it("/?tab=following を開くと「フォロー中」タブが開き、投稿がなければユーザー検索へ案内する", async () => {
+    fakeServer({ access: true, refresh: true });
+    renderAt("/?tab=following");
+
+    expect(await screen.findByText("まだ投稿がありません。ユーザーを検索してフォローしてみましょう")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ユーザーを探す" })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("tab", { name: "フォロー中" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("「もっと見る」で続きを下に足し、続きがなくなったらボタンを消す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const page1 = Array.from({ length: 20 }, (_, i) => makePost({ body: `1ページ目 ${i + 1}` }));
+    const page2 = [makePost({ body: "2ページ目 1" })];
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: page1, nextCursor: "CURSOR1" });
+    server.override["GET /api/posts?tab=all&cursor=CURSOR1"] = () => json(200, { items: page2, nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.click(await screen.findByRole("button", { name: "もっと見る" }));
+
+    expect(await screen.findByText("2ページ目 1")).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(21);
+    expect(screen.getAllByRole("article")[20]).toHaveTextContent("2ページ目 1");
+    expect(screen.queryByRole("button", { name: "もっと見る" })).not.toBeInTheDocument();
   });
 });

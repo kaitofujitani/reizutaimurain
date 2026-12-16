@@ -8,7 +8,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
@@ -32,6 +33,22 @@ class Browser {
         return send(MockMvcRequestBuilders.request(HttpMethod.POST, url).contentType(MediaType.APPLICATION_JSON).content(json), true);
     }
 
+    /** multipart/form-data で送る（投稿など）。params は項目名と値 */
+    MvcResult postMultipart(String url, Map<String, String> params) throws Exception {
+        return send(multipart(url, params), true);
+    }
+
+    /** multipart/form-data を、CSRF 対策のトークンを付けずに送る */
+    MvcResult postMultipartWithoutCsrf(String url, Map<String, String> params) throws Exception {
+        return send(multipart(url, params), false);
+    }
+
+    private static MockMultipartHttpServletRequestBuilder multipart(String url, Map<String, String> params) {
+        MockMultipartHttpServletRequestBuilder builder = MockMvcRequestBuilders.multipart(url);
+        params.forEach(builder::param);
+        return builder;
+    }
+
     /** CSRF 対策のトークンを付けずに送る */
     MvcResult postWithoutCsrf(String url, String json) throws Exception {
         return send(MockMvcRequestBuilders.request(HttpMethod.POST, url).contentType(MediaType.APPLICATION_JSON).content(json), false);
@@ -50,7 +67,7 @@ class Browser {
         sessionCookieNames.forEach(cookies::remove);
     }
 
-    private MvcResult send(MockHttpServletRequestBuilder builder, boolean withCsrf) throws Exception {
+    private MvcResult send(AbstractMockHttpServletRequestBuilder<?> builder, boolean withCsrf) throws Exception {
         cookies.forEach((name, value) -> builder.cookie(new Cookie(name, value)));
         if (withCsrf && cookies.containsKey("XSRF-TOKEN")) {
             builder.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
