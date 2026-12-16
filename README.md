@@ -141,6 +141,15 @@ Claude Code では、スキル `/dev-up`（「起動して」）で DB・バッ�
 
 使われていても別のポートでは起動しません（画面からサーバーへの転送がずれるため）。使われているときは、使っているプロセスを確かめて止めてから起動します。
 
+#### ブラウザでの確認（Chrome DevTools MCP）
+
+Claude Code から Chrome を操作して、画面の動き・コンソールのエラー・通信を確かめられるように、[Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) を `.mcp.json` に登録しています。
+
+- 必要なもの: Node.js 20.19 以降、Chrome
+- このフォルダで初めて Claude Code を起動したときに、使ってよいかを聞かれるので承認します（あとから確かめるときは `/mcp`）
+- 画面を起動してから「localhost:5173 を開いて、コンソールのエラーを確かめて」のように頼みます
+- `--isolated` を付けているので、ふだんの Chrome のプロフィール（ログイン状態や Cookie）は使わず、使い捨てのプロフィールで開きます
+
 ## 資料
 
 まず [要件定義書](docs/requirements.md) を読み、詳しいところは次の資料で確認してください（一覧は [docs/README.md](docs/README.md)）。
