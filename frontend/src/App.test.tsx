@@ -316,8 +316,13 @@ describe("S3 タイムライン", () => {
     expect(first.getByText("5分前")).toBeInTheDocument();
     expect(first.getByText((_, el) => el?.textContent === "<b>太字にならない</b>\n2行目")).toBeInTheDocument();
     expect(articles[0].querySelector("b")).toBeNull();
-    expect(first.getByLabelText("コメント 3件")).toBeInTheDocument();
-    expect(first.getByLabelText("いいね 12件（いいね済み）")).toHaveTextContent("♥ 12");
+    // 見た目は「💬 3」「♥ 12」、読み上げ用には文字で「コメント 3件」などを置く（aria-label には頼らない）
+    expect(first.getByText("コメント 3件")).toBeInTheDocument();
+    expect(first.getByText("いいね 12件（いいね済み）")).toBeInTheDocument();
+    expect(articles[0]).toHaveTextContent("💬 3");
+    expect(articles[0]).toHaveTextContent("♥ 12");
+    expect(within(articles[1]).getByText("いいね 0件")).toBeInTheDocument();
+    expect(articles[0].querySelector("[aria-label]")).toBeNull();
     // 編集した投稿は「（編集済み）」、1日以上前は日付で出す
     expect(within(articles[1]).getByText(/12月11日/)).toBeInTheDocument();
     expect(articles[1]).toHaveTextContent("（編集済み）");

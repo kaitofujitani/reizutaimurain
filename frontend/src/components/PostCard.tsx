@@ -6,6 +6,7 @@ import { Box, Stack, Typography } from "@mui/material";
 import { fullDateTime, relativeTime } from "../format";
 import type { Post } from "../types";
 import { UserAvatar } from "./UserAvatar";
+import { VisuallyHidden } from "./VisuallyHidden";
 
 export function PostCard({ post }: { post: Post }) {
   const { author } = post;
@@ -25,17 +26,18 @@ export function PostCard({ post }: { post: Post }) {
         </Typography>
         <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", mt: 0.5 }}>{post.body}</Typography>
         <Stack direction="row" spacing={3} sx={{ mt: 1, color: "text.secondary" }}>
-          <Typography variant="body2" aria-label={`コメント ${post.commentCount}件`}>
+          {/* 見た目は記号と数字、読み上げは「コメント 3件」のように文字で読ませる */}
+          <Typography variant="body2">
             <span aria-hidden>💬 {post.commentCount}</span>
+            <VisuallyHidden>コメント {post.commentCount}件</VisuallyHidden>
           </Typography>
-          <Typography
-            variant="body2"
-            aria-label={`いいね ${post.likeCount}件${post.likedByMe ? "（いいね済み）" : ""}`}
-            sx={{ color: post.likedByMe ? "error.main" : undefined }}
-          >
+          <Typography variant="body2" sx={{ color: post.likedByMe ? "error.main" : undefined }}>
             <span aria-hidden>
               {post.likedByMe ? "♥" : "♡"} {post.likeCount}
             </span>
+            <VisuallyHidden>
+              いいね {post.likeCount}件{post.likedByMe && "（いいね済み）"}
+            </VisuallyHidden>
           </Typography>
         </Stack>
       </Box>
