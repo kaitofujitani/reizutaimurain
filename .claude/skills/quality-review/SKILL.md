@@ -23,7 +23,8 @@ description: このリポジトリの品質をレビューする。要件定義�
 | 対象 | コマンド | 中身 |
 |---|---|---|
 | バックエンド | `cd backend && ./gradlew build` | コンパイル・テスト（Testcontainers の PostgreSQL）・ビルド。CI は `.github/workflows/backend.yml` |
-| 画面 | （`frontend/` を作ったら書く） | lint・型チェック・テスト・ビルド |
+| 画面 | `cd frontend && npm run lint && npm test && npm run build` | lint（oxlint、警告も失敗）・テスト（Vitest・Testing Library）・型チェックとビルド（`tsc -b` と Vite）。CI は `.github/workflows/frontend.yml` |
+| 実際の画面 | スキル `/dev-up` で起動し、Chrome DevTools MCP で操作する | 機能定義書の「ユースケース」の手順どおりに動くか。画面幅 375px で横にはみ出さないか |
 
 lint の指摘を無効化のコメントで黙らせるのは、ほかに方法がないときだけにし、理由をコメントで残す。
 
@@ -53,7 +54,14 @@ lint の指摘を無効化のコメントで黙らせるのは、ほかに方法
 - エラーを `ApiExceptionHandler` の形（`{ error, fields }`）で返しているか。状態コードが API設計書「2.2」どおりか
 - テストは本物の PostgreSQL（Testcontainers）で動かしているか
 
-**画面（React）**：`frontend/` を作ったら書く（例：state の持ち方・effect の後片付け・配列を直接変えない）
+**画面（React・Material UI）**
+
+- API は `api/` から呼んでいるか（`fetch` を画面から直接呼ばない。CSRF のトークンと再発行は `api/client.ts` に任せる）
+- effect で非同期の結果を受け取るとき、後片付けで古い結果を捨てているか（タブを切り替えた直後に前のタブの結果で上書きしない）。effect の中で同期的に state を変えていないか（oxlint の `set-state-in-effect`）
+- state の配列を直接変えていないか（`push` ではなく新しい配列を作る）
+- 入力のルールは `validation.ts` にあり、サーバーと同じ判定か（文字数は見た目の1文字、空白の扱いも同じ）
+- MUI の `sx` で `width: 1` は 100% の意味になる。1px にしたいときは `"1px"` と単位を付ける
+- 読み上げ用の文字は `aria-label` を段落などに付けず、`components/VisuallyHidden` で置く
 
 ### 3. セキュリティ
 
