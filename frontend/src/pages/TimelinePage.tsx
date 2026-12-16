@@ -9,6 +9,7 @@ import { postsApi } from "../api/posts";
 import { AppHeader } from "../components/AppHeader";
 import { PostCard } from "../components/PostCard";
 import { PostForm } from "../components/PostForm";
+import { VisuallyHidden } from "../components/VisuallyHidden";
 import type { Me, Post, TimelineTab } from "../types";
 
 const ERROR_MESSAGE = "エラーが起きました";
@@ -94,9 +95,7 @@ export function TimelinePage() {
     <>
       <AppHeader />
       <Container component="main" maxWidth="sm" disableGutters sx={{ borderLeft: 1, borderRight: 1, borderColor: "divider", minHeight: "100vh" }}>
-        <Typography component="h1" sx={visuallyHidden}>
-          タイムライン
-        </Typography>
+        <VisuallyHidden component="h1">タイムライン</VisuallyHidden>
         {me && <PostForm me={me} onPosted={addPost} onUnauthorized={toLogin} />}
         <Tabs value={tab} onChange={(_, value: TimelineTab) => changeTab(value)} variant="fullWidth" sx={{ borderBottom: 1, borderColor: "divider" }}>
           <Tab label="すべて" value="all" />
@@ -144,16 +143,3 @@ function EmptyTimeline({ tab }: { tab: TimelineTab }) {
     </Box>
   );
 }
-
-/**
- * 画面には出さず、読み上げにだけ使う（見出しの構造をそろえる）。
- * MUI の sx では width: 1 が 100% の意味になるので、"1px" と単位を付ける
- */
-const visuallyHidden = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
