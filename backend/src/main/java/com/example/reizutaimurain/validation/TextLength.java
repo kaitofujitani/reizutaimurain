@@ -2,10 +2,31 @@ package com.example.reizutaimurain.validation;
 
 import java.text.BreakIterator;
 
-/** 文字数の数え方をそろえる */
+/** 文字数の数え方と、空白・改行の扱いを画面とそろえる */
 public final class TextLength {
 
+    /** 見えない文字 U+FEFF（BOM）。Java では空白ではないが、JavaScript の trim() は空白として取り除く */
+    private static final int ZERO_WIDTH_NO_BREAK_SPACE = 0xFEFF;
+
     private TextLength() {
+    }
+
+    /**
+     * 空白と改行だけ（または空）か。画面（JavaScript の trim()）と同じく、
+     * NBSP（U+00A0）や全角スペースなどの Unicode の空白も空白として扱う。
+     * Java の isBlank() は NBSP を空白と見なさないので使わない
+     */
+    public static boolean isBlank(String text) {
+        return text.codePoints().allMatch(cp ->
+                Character.isWhitespace(cp) || Character.isSpaceChar(cp) || cp == ZERO_WIDTH_NO_BREAK_SPACE);
+    }
+
+    /**
+     * 改行を \n にそろえる。multipart/form-data で送ると、ブラウザが改行を \r\n に変えるため
+     * （JSON で送る API と保存の形をそろえる）
+     */
+    public static String normalizeNewlines(String text) {
+        return text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     /**
