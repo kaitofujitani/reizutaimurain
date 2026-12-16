@@ -25,9 +25,12 @@ function xsrfToken(): string | undefined {
   return pair ? decodeURIComponent(pair.slice(XSRF_COOKIE.length + 1)) : undefined;
 }
 
+/** body が FormData なら multipart/form-data（投稿など）、それ以外は JSON で送る */
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const isForm = body instanceof FormData;
+  // FormData のときは Content-Type を付けない（区切りの文字列をブラウザが付ける）
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     // CSRF のトークンをまだ受け取っていなければ、A4 を呼んで受け取る（A4 はログインしていなくても Cookie を渡す）
     if (!xsrfToken()) await fetch("/api/me", { credentials: "same-origin" }).catch(() => undefined);
@@ -38,7 +41,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     return await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       credentials: "same-origin",
     });
   } catch {

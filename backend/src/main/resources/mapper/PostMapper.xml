@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- posts テーブルの SQL。値は #{} のプレースホルダーで渡し、SQL に直接埋め込まない -->
+<mapper namespace="com.example.reizutaimurain.repository.PostMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO posts (user_id, body)
+    VALUES (#{userId}, #{body})
+  </insert>
+
+  <!--
+    画面に出す投稿の列。コメント数・いいね数はまず集計で求める（docs/database.md「3. 件数・一覧の取り出し方」）。
+    #{currentUserId} はログイン中のユーザー
+  -->
+  <sql id="viewColumns">
+    p.id, p.body, p.edited_at, p.created_at,
+    u.username     AS author_username,
+    u.display_name AS author_display_name,
+    u.avatar_url   AS author_avatar_url,
+    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
+    (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id)    AS like_count,
+    EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = #{currentUserId}) AS liked_by_me,
+    p.user_id = #{currentUserId} AS mine
+  </sql>
+
+  <select id="findView" resultType="com.example.reizutaimurain.entity.PostView">
+    SELECT <include refid="viewColumns"/>
+    FROM posts p
+    JOIN users u ON u.id = p.user_id
+    WHERE p.id = #{id}
+  </select>
+
+  <!--
+    タイムライン（A5）。新しい順（同じ日時なら id の大きい順）。
+    続きは OFFSET ではなく、前回の最後の投稿の (created_at, id) より古いものを取る（docs/database.md「続きの読み込み」）
+  -->
+  <select id="findTimeline" resultType="com.example.reizutaimurain.entity.PostView">
+    SELECT <include refid="viewColumns"/>
+    FROM posts p
+    JOIN users u ON u.id = p.user_id
+    <where>
+      <if test="following">
+        (p.user_id = #{currentUserId}
+         OR p.user_id IN (SELECT f.followee_id FROM follows f WHERE f.follower_id = #{currentUserId}))
+      </if>
+      <if test="cursorCreatedAt != null">
+        AND (p.created_at, p.id) &lt; (#{cursorCreatedAt}, #{cursorId})
+      </if>
+    </where>
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

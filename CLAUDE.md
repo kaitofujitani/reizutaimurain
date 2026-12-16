@@ -55,7 +55,8 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 画面（`frontend/src/`）は React・TypeScript・Material UI・React Router で作る（[API設計書](docs/api.md)「1.3」）。
 
 - API は `api/` から呼ぶ。`api/client.ts` の `request()` が、`GET` 以外に CSRF のトークン（Cookie `XSRF-TOKEN` の値）をヘッダー `X-XSRF-TOKEN` で付け、`401` が返ったら再発行（A24）して1回だけ呼び直す。トークンは画面で保存しない
-- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログインと、S3 の代わりに「ログイン成功」を出す仮の `HomePage`
+- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）。投稿の表示（`components/PostCard`）と投稿フォーム（`components/PostForm`）は、S4・S5 でも使う
+- 一覧は 20件ずつで、続きは API が返す `nextCursor` を `?cursor=` に付けて読む（バックエンドは `PostService.Cursor`。OFFSET は使わない）
 - 入力のルールは `validation.ts`（サーバーと同じルール。重複はサーバーだけが確かめる）
 - テストは Vitest と Testing Library で、`fetch` を偽のサーバーに差し替えて画面の動きを確かめる（`App.test.tsx`）
 
