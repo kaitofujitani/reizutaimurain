@@ -68,4 +68,17 @@
     LIMIT #{limit}
   </select>
 
+  <!-- ユーザーの投稿の一覧（A16）。新しい順。posts (user_id, created_at) のインデックスが使われる -->
+  <select id="findByAuthor" resultType="com.example.reizutaimurain.entity.PostView">
+    SELECT <include refid="viewColumns"/>
+    FROM posts p
+    JOIN users u ON u.id = p.user_id
+    WHERE p.user_id = #{authorId}
+    <if test="cursorCreatedAt != null">
+      AND (p.created_at, p.id) &lt; (#{cursorCreatedAt}, #{cursorId})
+    </if>
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT #{limit}
+  </select>
+
 </mapper>

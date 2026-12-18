@@ -54,6 +54,24 @@ export interface Comment {
   createdAt: string;
 }
 
+/** 一覧用のユーザー（docs/api.md「2.4」の UserSummary） */
+export interface UserSummary {
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  /** ログイン中のユーザーがこの人をフォローしているか */
+  followedByMe: boolean;
+  /** ログイン中のユーザー自身か（自分にはフォローボタンを出さない） */
+  me: boolean;
+}
+
+/** プロフィール用のユーザー（docs/api.md「2.4」の UserProfile） */
+export interface UserProfile extends UserSummary {
+  followingCount: number;
+  followerCount: number;
+}
+
 /** 20件ずつ返す一覧（docs/api.md「2.3」）。nextCursor が null なら続きはない */
 export interface Page<T> {
   items: T[];

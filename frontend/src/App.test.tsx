@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { Comment, Me, Page, Post } from "./types";
+import type { Comment, Me, Page, Post, UserProfile, UserSummary } from "./types";
 
 interface Call {
   method: string;
@@ -275,11 +275,11 @@ describe("ログイン後の画面", () => {
     renderAt("/");
 
     expect(await screen.findByText("まだ投稿がありません。最初の投稿をしてみましょう")).toBeInTheDocument();
-    // A4・A5 のどちらも 401 になり、再発行してからそれぞれを呼び直す
+    // A4（画面とヘッダー）・A5 のどれも 401 になり、再発行してからそれぞれを呼び直す
     const paths = server.calls.map((c) => `${c.method} ${c.path}`);
     expect(paths[0]).toBe("GET /api/me");
     expect(paths).toContain("POST /api/auth/refresh");
-    expect(paths.filter((p) => p === "GET /api/me")).toHaveLength(2);
+    expect(paths.filter((p) => p === "GET /api/me")).toHaveLength(4);
     expect(paths.filter((p) => p === "GET /api/posts?tab=all")).toHaveLength(2);
   });
 
@@ -312,7 +312,7 @@ describe("S3 タイムライン", () => {
     expect(articles).toHaveLength(2);
     const first = within(articles[0]);
     expect(first.getByText("佐藤 花子")).toBeInTheDocument();
-    expect(first.getByText(/@sato ・/)).toBeInTheDocument();
+    expect(articles[0]).toHaveTextContent("佐藤 花子 @sato ・ 5分前");
     expect(first.getByText("5分前")).toBeInTheDocument();
     expect(first.getByRole("link", { name: /太字にならない/ })).toHaveTextContent("<b>太字にならない</b>\n2行目", {
       normalizeWhitespace: false,
@@ -725,5 +725,159 @@ describe("コメント（F5）", () => {
     expect(screen.getAllByText("今書いたコメント")).toHaveLength(1);
     expect(within(screen.getByRole("list", { name: "コメント" })).getAllByRole("listitem")).toHaveLength(22);
     expect(screen.queryByRole("button", { name: "もっと見る" })).not.toBeInTheDocument();
+  });
+});
+
+/** テスト用のプロフィール（佐藤 花子） */
+function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
+  return {
+    username: "sato",
+    displayName: "佐藤 花子",
+    avatarUrl: null,
+    bio: "よろしくお願いします",
+    followedByMe: false,
+    me: false,
+    followingCount: 12,
+    followerCount: 34,
+    ...overrides,
+  };
+}
+
+/** S5 を開く。サーバーは profile と posts を返す */
+async function openProfile(profile: UserProfile, posts: Post[] = []) {
+  const server = fakeServer({ access: true, refresh: true });
+  server.override[`GET /api/users/${profile.username}`] = () => json(200, profile);
+  server.override[`GET /api/users/${profile.username}/posts`] = () => json(200, { items: posts, nextCursor: null });
+  const user = userEvent.setup();
+  renderAt(`/users/${profile.username}`);
+  await screen.findByRole("heading", { name: profile.displayName });
+  return { server, user };
+}
+
+describe("S5 プロフィール", () => {
+  it("アイコン・表示名・ユーザー名・自己紹介・件数と、その人の投稿を出す", async () => {
+    await openProfile(makeProfile(), [makePost({ body: "佐藤の投稿" })]);
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveTextContent("@sato");
+    expect(main).toHaveTextContent("よろしくお願いします");
+    expect(screen.getByRole("link", { name: "12 フォロー中" })).toHaveAttribute("href", "/users/sato/following");
+    expect(screen.getByRole("link", { name: "34 フォロワー" })).toHaveAttribute("href", "/users/sato/followers");
+    expect(screen.getByRole("article")).toHaveTextContent("佐藤の投稿");
+    expect(screen.queryByRole("button", { name: "編集" })).not.toBeInTheDocument();
+  });
+
+  it("T15 「フォロー」を押すとすぐ「フォロー中」に変わり、フォロワー数が1増える。マウスを乗せると「フォロー解除」", async () => {
+    const { server, user } = await openProfile(makeProfile());
+    server.override["PUT /api/users/sato/follow"] = () => json(200, { followedByMe: true, followerCount: 35 });
+    server.override["DELETE /api/users/sato/follow"] = () => json(200, { followedByMe: false, followerCount: 34 });
+
+    await user.click(screen.getByRole("button", { name: "フォロー" }));
+    const following = await screen.findByRole("button", { name: "フォロー中" });
+    expect(screen.getByRole("link", { name: "35 フォロワー" })).toBeInTheDocument();
+    expect(server.calls.find((c) => c.method === "PUT")?.xsrf).toBeTruthy();
+
+    // マウスを一度離して乗せ直すと「フォロー解除」。押すと解除し、確認は出さない（T16）
+    await user.unhover(following);
+    await user.hover(following);
+    expect(following).toHaveTextContent("フォロー解除");
+    await user.click(following);
+    expect(await screen.findByRole("button", { name: "フォロー" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "34 フォロワー" })).toBeInTheDocument();
+  });
+
+  it("フォローに失敗したら、ボタンと件数を元に戻して「通信に失敗しました」と出す", async () => {
+    const { server, user } = await openProfile(makeProfile());
+    server.override["PUT /api/users/sato/follow"] = () => json(500, { error: "サーバーでエラーが起きました" });
+
+    await user.click(screen.getByRole("button", { name: "フォロー" }));
+
+    expect(await screen.findByText("通信に失敗しました")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "フォロー" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "34 フォロワー" })).toBeInTheDocument();
+  });
+
+  it("T17 自分のプロフィールには「フォロー」を出さず、「編集」を出す", async () => {
+    await openProfile(makeProfile({ username: "yamada", displayName: "山田 太郎", me: true }));
+
+    expect(screen.getByRole("link", { name: "編集" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /フォロー/ })).not.toBeInTheDocument();
+  });
+
+  it("存在しないユーザーを開くと「このユーザーは見つかりませんでした」と出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["GET /api/users/nobody"] = () => json(404, { error: "このユーザーは見つかりませんでした" });
+    server.override["GET /api/users/nobody/posts"] = () => json(404, { error: "このユーザーは見つかりませんでした" });
+    renderAt("/users/nobody");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("このユーザーは見つかりませんでした");
+  });
+
+  it("T24 タイムラインの投稿者の名前・コメントした人の名前から、その人のプロフィールへ移る", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const post = makePost();
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [post], nextCursor: null });
+    server.override["GET /api/users/sato"] = () => json(200, makeProfile());
+    server.override["GET /api/users/sato/posts"] = () => json(200, { items: [], nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.click(within(await screen.findByRole("article")).getByRole("link", { name: "佐藤 花子 @sato" }));
+    expect(await screen.findByRole("heading", { name: "佐藤 花子" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "フォロー" })).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/users/sato");
+  });
+
+  it("コメントした人の名前を押すと、その人のプロフィールへ移る", async () => {
+    const post = makePost();
+    await openDetail(post, { items: [makeComment(post.id)], nextCursor: null });
+
+    const list = await screen.findByRole("list", { name: "コメント" });
+    expect(within(list).getByRole("link", { name: "佐藤 花子 @sato" })).toHaveAttribute("href", "/users/sato");
+  });
+
+  it("ヘッダーの自分のアイコンで、自分のプロフィールへ移る", async () => {
+    fakeServer({ access: true, refresh: true });
+    renderAt("/");
+
+    expect(await screen.findByRole("link", { name: "自分のプロフィール" })).toHaveAttribute("href", "/users/yamada");
+  });
+});
+
+/** テスト用の一覧のユーザー */
+function summary(overrides: Partial<UserSummary>): UserSummary {
+  return { username: "x", displayName: "X", avatarUrl: null, bio: null, followedByMe: false, me: false, ...overrides };
+}
+
+describe("S7 フォロー・フォロワー一覧", () => {
+  it("タブで切り替わり、各行にフォローボタンを出す。自分の行には出さない", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["GET /api/users/sato"] = () => json(200, makeProfile());
+    server.override["GET /api/users/sato/following"] = () =>
+      json(200, {
+        items: [
+          summary({ username: "suzuki", displayName: "鈴木 一郎", bio: "1行目\n2行目", followedByMe: true }),
+          summary({ username: "yamada", displayName: "山田 太郎", me: true }),
+        ],
+        nextCursor: null,
+      });
+    server.override["GET /api/users/sato/followers"] = () =>
+      json(200, { items: [summary({ username: "tanaka", displayName: "田中" })], nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/users/sato/following");
+
+    const list = await screen.findByRole("list", { name: "フォロー中" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("佐藤 花子 @sato");
+    expect(rows[0]).toHaveTextContent("1行目");
+    expect(rows[0]).not.toHaveTextContent("2行目");
+    expect(within(rows[0]).getByRole("button", { name: "フォロー中" })).toBeInTheDocument();
+    expect(within(rows[1]).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(rows[0]).getByRole("link", { name: "鈴木 一郎 @suzuki" })).toHaveAttribute("href", "/users/suzuki");
+
+    await user.click(screen.getByRole("tab", { name: "フォロワー" }));
+    const followers = await screen.findByRole("list", { name: "フォロワー" });
+    expect(within(followers).getByRole("button", { name: "フォロー" })).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/users/sato/followers");
   });
 });

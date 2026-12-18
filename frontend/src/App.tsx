@@ -1,7 +1,9 @@
 // URL と画面の対応（docs/screens.md「1.1 画面一覧」）
 import { Navigate, Route, Routes } from "react-router";
+import { FollowListPage } from "./pages/FollowListPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PostDetailPage } from "./pages/PostDetailPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { SignupPage } from "./pages/SignupPage";
 import { TimelinePage } from "./pages/TimelinePage";
 
@@ -14,6 +16,10 @@ export function App() {
       <Route path="/" element={<TimelinePage />} />
       {/* S4 投稿詳細 */}
       <Route path="/posts/:id" element={<PostDetailPage />} />
+      {/* S5 プロフィール・S7 フォロー・フォロワー一覧 */}
+      <Route path="/users/:username" element={<ProfilePage />} />
+      <Route path="/users/:username/following" element={<FollowListPage kind="following" />} />
+      <Route path="/users/:username/followers" element={<FollowListPage kind="followers" />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

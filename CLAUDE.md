@@ -55,7 +55,9 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 画面（`frontend/src/`）は React・TypeScript・Material UI・React Router で作る（[API設計書](docs/api.md)「1.3」）。
 
 - API は `api/` から呼ぶ。`api/client.ts` の `request()` が、`GET` 以外に CSRF のトークン（Cookie `XSRF-TOKEN` の値）をヘッダー `X-XSRF-TOKEN` で付け、`401` が返ったら再発行（A24）して1回だけ呼び直す。トークンは画面で保存しない
-- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）・S4 投稿詳細（`PostDetailPage`）。投稿の表示（`components/PostCard`。S4 では `detail`）と投稿フォーム（`components/PostForm`）は S5 でも使う。編集は `components/EditPostDialog`（開いているあいだだけ描画し、開くたびに今の本文から始める）
+- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）・S4 投稿詳細（`PostDetailPage`。コメントも）・S5 プロフィール（`ProfilePage`）・S7 フォロー・フォロワー一覧（`FollowListPage`）。投稿の表示は `components/PostCard`（S4 では `detail`）、編集は `components/EditPostDialog`（開いているあいだだけ描画し、開くたびに今の本文から始める）
+- いいね（`LikeButton`）とフォロー（`FollowButton`）は、押したらサーバーの返事を待たずに表示を変え、失敗したら戻して「通信に失敗しました」を出す。送っているあいだの次のクリックは無視する
+- プロフィールへのリンクは `components/UserLinks`（アイコンと名前）、URL は `paths.ts`
 - 一覧は 20件ずつで、続きは API が返す `nextCursor` を `?cursor=` に付けて読む（バックエンドは `service/Cursor`。投稿は新しい順、コメントは古い順。OFFSET は使わない）
 - 入力のルールは `validation.ts`（サーバーと同じルール。重複はサーバーだけが確かめる）
 - テストは Vitest と Testing Library で、`fetch` を偽のサーバーに差し替えて画面の動きを確かめる（`App.test.tsx`）

@@ -28,6 +28,22 @@
     SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(#{email}))
   </select>
 
+  <!-- lower(username) のユニークインデックスが使われる -->
+  <select id="findIdByUsername" resultType="long">
+    SELECT id FROM users WHERE lower(username) = lower(#{username})
+  </select>
+
+  <!-- 件数はまず集計で求める（docs/database.md「3. 件数・一覧の取り出し方」） -->
+  <select id="findProfile" resultType="com.example.reizutaimurain.entity.UserView">
+    SELECT u.id, u.username, u.display_name, u.avatar_url, u.bio,
+           EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = #{currentUserId} AND f.followee_id = u.id) AS followed_by_me,
+           u.id = #{currentUserId} AS me,
+           (SELECT COUNT(*) FROM follows f WHERE f.follower_id = u.id) AS following_count,
+           (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id) AS follower_count
+    FROM users u
+    WHERE u.id = #{id}
+  </select>
+
   <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
     INSERT INTO users (username, display_name, email, password_hash)
     VALUES (#{username}, #{displayName}, #{email}, #{passwordHash})

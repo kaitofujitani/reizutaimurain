@@ -3,14 +3,14 @@
 // 本文は文字として出す（React が HTML として解釈しないようにする）。
 // 一覧では本文を押すと投稿詳細（S4）へ移る。詳細（detail）では正確な日時と「編集」「削除」などのボタン（actions）を出す。
 // ♡ を押すと、ページを移動せずにいいね／取り消しが切り替わる（LikeButton）。
-// プロフィール（S5）への移動は、その機能を作るときに足す
+// アイコン・表示名・ユーザー名を押すと、その人のプロフィール（S5）へ移る
 import { Box, Link, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 import { fullDateTime, relativeTime } from "../format";
 import type { Post } from "../types";
 import { LikeButton } from "./LikeButton";
-import { UserAvatar } from "./UserAvatar";
+import { AvatarLink, NameLink } from "./UserLinks";
 import { VisuallyHidden } from "./VisuallyHidden";
 
 interface Props {
@@ -32,7 +32,7 @@ export function PostCard({ post, detail = false, actions }: Props) {
 
   return (
     <Box component="article" sx={{ display: "flex", gap: 1.5, p: 2, borderBottom: 1, borderColor: "divider" }}>
-      <UserAvatar displayName={author.displayName} avatarUrl={author.avatarUrl} />
+      <AvatarLink user={author} />
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
           <Typography
@@ -41,10 +41,7 @@ export function PostCard({ post, detail = false, actions }: Props) {
             color="text.secondary"
             sx={{ overflowWrap: "anywhere", flex: 1, minWidth: 0 }}
           >
-            <Box component="span" sx={{ fontWeight: 700, color: "text.primary" }}>
-              {author.displayName}
-            </Box>{" "}
-            @{author.username}
+            <NameLink user={author} />
             {!detail && (
               <>
                 {" ・ "}
