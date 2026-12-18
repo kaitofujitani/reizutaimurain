@@ -20,8 +20,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * A5 タイムラインを取得する・A6 投稿する を、本物の PostgreSQL（Testcontainers）で確かめる。
- * 要件定義書「12. 受け入れ基準」の T6・T7・T15・T16・T20 のサーバー側と、F2・F3 の機能定義書のルール
+ * A5 タイムライン・A6 投稿・A7 投稿の取得・A8 編集・A9 削除 を、本物の PostgreSQL（Testcontainers）で確かめる。
+ * 要件定義書「12. 受け入れ基準」の T6・T7・T12・T13・T15・T16・T20・T22・T23 のサーバー側と、F2・F3 の機能定義書のルール
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -281,6 +281,174 @@ class PostApiTest {
         void ログインしていなければ401() throws Exception {
             Browser guest = new Browser(mockMvc);
             assertThat(guest.get("/api/posts").getResponse().getStatus()).isEqualTo(401);
+        }
+    }
+
+    @Nested
+    class 投稿の詳細 {
+
+        @Test
+        void 投稿を1件返す_他人の投稿はmineがfalse() throws Exception {
+            Browser other = signup(newUsername());
+            long id = postOk(other, "他人の投稿");
+
+            MvcResult result = me.get("/api/posts/" + id);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(json(result, "$.id")).isEqualTo((int) id);
+            assertThat(json(result, "$.body")).isEqualTo("他人の投稿");
+            assertThat(json(result, "$.mine")).isEqualTo(false);
+            assertThat(json(other.get("/api/posts/" + id), "$.mine")).isEqualTo(true);
+        }
+
+        @Test
+        void なければ404で_この投稿は削除されました() throws Exception {
+            MvcResult result = me.get("/api/posts/999999999");
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(404);
+            assertThat(json(result, "$.error")).isEqualTo("この投稿は削除されました");
+        }
+
+        @Test
+        void idが数字でなければ400() throws Exception {
+            assertThat(me.get("/api/posts/abc").getResponse().getStatus()).isEqualTo(400);
+        }
+
+        @Test
+        void ログインしていなければ401() throws Exception {
+            long id = postOk(me, "見せない");
+            assertThat(new Browser(mockMvc).get("/api/posts/" + id).getResponse().getStatus()).isEqualTo(401);
+        }
+    }
+
+    @Nested
+    class 投稿の編集 {
+
+        MvcResult edit(Browser b, long id, String body) throws Exception {
+            return b.patch("/api/posts/" + id, "{\"body\": \"%s\"}".formatted(body));
+        }
+
+        @Test
+        void T22_本文を書き換えると_editedAtが付き_並び順は変わらない() throws Exception {
+            long older = postOk(me, "前の本文");
+            long newer = postOk(me, "あとの投稿");
+
+            MvcResult result = edit(me, older, "新しい本文");
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(json(result, "$.body")).isEqualTo("新しい本文");
+            assertThat((String) json(result, "$.editedAt")).endsWith("Z");
+            // タイムラインの並び順（投稿日時）は変わらない
+            assertThat(ids(me.get("/api/posts?tab=following"))).containsExactly(newer, older);
+            assertThat(json(me.get("/api/posts/" + older), "$.body")).isEqualTo("新しい本文");
+        }
+
+        @Test
+        void 本文が今と同じなら何も変えず_編集済みにしない() throws Exception {
+            long id = postOk(me, "同じ本文");
+
+            MvcResult result = edit(me, id, "同じ本文");
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(json(result, "$.editedAt")).isNull();
+            assertThat(jdbc.queryForObject("SELECT edited_at IS NULL FROM posts WHERE id = ?", Boolean.class, id)).isTrue();
+        }
+
+        @Test
+        void 改行はLFにそろえて保存し_CRLFだけの違いなら編集済みにしない() throws Exception {
+            long id = postOk(me, "1行目\n2行目");
+
+            MvcResult same = edit(me, id, "1行目\\r\\n2行目");
+            assertThat(json(same, "$.editedAt")).isNull();
+
+            edit(me, id, "1行目\\r\\n3行目");
+            assertThat(jdbc.queryForObject("SELECT body FROM posts WHERE id = ?", String.class, id)).isEqualTo("1行目\n3行目");
+        }
+
+        @Test
+        void 本文のルール違反は400() throws Exception {
+            long id = postOk(me, "元の本文");
+
+            for (String body : List.of("", "  \\n  ", "あ".repeat(281))) {
+                MvcResult result = edit(me, id, body);
+                assertThat(result.getResponse().getStatus()).as(body).isEqualTo(400);
+                assertThat(json(result, "$.error")).isEqualTo("1〜280文字で入力してください");
+            }
+            assertThat(me.patch("/api/posts/" + id, "{}").getResponse().getStatus()).isEqualTo(400);
+            assertThat(json(me.get("/api/posts/" + id), "$.body")).isEqualTo("元の本文");
+        }
+
+        @Test
+        void 画像を送ってきたら400() throws Exception {
+            long id = postOk(me, "元の本文");
+
+            MvcResult result = me.patch("/api/posts/" + id, "{\"body\": \"新しい本文\", \"images\": []}");
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+            assertThat(json(me.get("/api/posts/" + id), "$.body")).isEqualTo("元の本文");
+        }
+
+        @Test
+        void T23_他人の投稿は403で_書き換わらない() throws Exception {
+            Browser other = signup(newUsername());
+            long id = postOk(other, "他人の投稿");
+
+            MvcResult result = edit(me, id, "乗っ取り");
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(403);
+            assertThat(json(result, "$.error")).isEqualTo("権限がありません");
+            assertThat(json(me.get("/api/posts/" + id), "$.body")).isEqualTo("他人の投稿");
+        }
+
+        @Test
+        void なければ404() throws Exception {
+            MvcResult result = edit(me, 999999999, "新しい本文");
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(404);
+            assertThat(json(result, "$.error")).isEqualTo("この投稿は削除されました");
+        }
+    }
+
+    @Nested
+    class 投稿の削除 {
+
+        @Test
+        void T12_自分の投稿を削除すると204で_コメントといいねも消える() throws Exception {
+            long id = postOk(me, "消す投稿");
+            long myId = userId(myUsername);
+            jdbc.update("INSERT INTO comments (post_id, user_id, body) VALUES (?, ?, 'コメント')", id, myId);
+            jdbc.update("INSERT INTO likes (post_id, user_id) VALUES (?, ?)", id, myId);
+
+            MvcResult result = me.delete("/api/posts/" + id);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(204);
+            assertThat(me.get("/api/posts/" + id).getResponse().getStatus()).isEqualTo(404);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM comments WHERE post_id = ?", Integer.class, id)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM likes WHERE post_id = ?", Integer.class, id)).isZero();
+        }
+
+        @Test
+        void T13_他人の投稿は403で_消えない() throws Exception {
+            Browser other = signup(newUsername());
+            long id = postOk(other, "他人の投稿");
+
+            MvcResult result = me.delete("/api/posts/" + id);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(403);
+            assertThat(me.get("/api/posts/" + id).getResponse().getStatus()).isEqualTo(200);
+        }
+
+        @Test
+        void なければ404() throws Exception {
+            assertThat(me.delete("/api/posts/999999999").getResponse().getStatus()).isEqualTo(404);
+        }
+
+        @Test
+        void CSRF対策のトークンがなければ403で_消えない() throws Exception {
+            long id = postOk(me, "消させない");
+
+            assertThat(me.deleteWithoutCsrf("/api/posts/" + id).getResponse().getStatus()).isEqualTo(403);
+            assertThat(me.get("/api/posts/" + id).getResponse().getStatus()).isEqualTo(200);
         }
     }
 

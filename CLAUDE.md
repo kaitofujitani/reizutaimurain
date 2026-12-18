@@ -48,14 +48,14 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
   - Cookie を使うので CSRF 対策は有効のまま。サーバーに HTTP セッションは作らない（`STATELESS`）
   - 署名の鍵は環境変数 `JWT_SECRET`。未設定なら起動のたびに作る（開発用）
 - ログイン中のユーザーは `security/LoginUser`（ユーザーの id だけ）。表示名などは必要なときに DB から読む
-- **エラー**は `controller/ApiExceptionHandler` で `{ "error": …, "fields": {…} }` の形にそろえる。ログインしていない（401）・CSRF（403）は `SecurityConfig` が同じ形で返す
+- **エラー**は Service が `InvalidInputException`（400）・`ForbiddenException`（403。他人の投稿など）・`NotFoundException`（404。文言はそのまま画面に出る）を投げ、`controller/ApiExceptionHandler` で `{ "error": …, "fields": {…} }` の形にそろえる。ログインしていない（401）・CSRF（403）は `SecurityConfig` が同じ形で返す
 - **文字数**は見た目の1文字で数える（`validation/TextLength`、`@GraphemeLength`）。そのため文字数を数える列は `text` にする
 - **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）。期限切れのアクセストークンは `JwtTokenProvider.createAccessToken(userId, 発行日時)` で作り、リフレッシュトークンの期限切れは DB の `expires_at` を書き換えて再現する
 
 画面（`frontend/src/`）は React・TypeScript・Material UI・React Router で作る（[API設計書](docs/api.md)「1.3」）。
 
 - API は `api/` から呼ぶ。`api/client.ts` の `request()` が、`GET` 以外に CSRF のトークン（Cookie `XSRF-TOKEN` の値）をヘッダー `X-XSRF-TOKEN` で付け、`401` が返ったら再発行（A24）して1回だけ呼び直す。トークンは画面で保存しない
-- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）。投稿の表示（`components/PostCard`）と投稿フォーム（`components/PostForm`）は、S4・S5 でも使う
+- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）・S4 投稿詳細（`PostDetailPage`）。投稿の表示（`components/PostCard`。S4 では `detail`）と投稿フォーム（`components/PostForm`）は S5 でも使う。編集は `components/EditPostDialog`（開いているあいだだけ描画し、開くたびに今の本文から始める）
 - 一覧は 20件ずつで、続きは API が返す `nextCursor` を `?cursor=` に付けて読む（バックエンドは `PostService.Cursor`。OFFSET は使わない）
 - 入力のルールは `validation.ts`（サーバーと同じルール。重複はサーバーだけが確かめる）
 - テストは Vitest と Testing Library で、`fetch` を偽のサーバーに差し替えて画面の動きを確かめる（`App.test.tsx`）

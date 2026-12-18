@@ -2,7 +2,9 @@ package com.example.reizutaimurain.controller;
 
 import com.example.reizutaimurain.dto.ErrorResponse;
 import com.example.reizutaimurain.service.DuplicateUserException;
+import com.example.reizutaimurain.service.ForbiddenException;
 import com.example.reizutaimurain.service.InvalidInputException;
+import com.example.reizutaimurain.service.NotFoundException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** エラーを docs/api.md「2.1 エラーの形」・「2.2 状態コード」で返す */
@@ -48,6 +51,27 @@ public class ApiExceptionHandler {
         return new ErrorResponse(e.getMessage());
     }
 
+    /** 権限がない（403）。他人の投稿・コメントを変えようとした */
+    @ExceptionHandler(ForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse forbidden(ForbiddenException e) {
+        return new ErrorResponse(e.getMessage());
+    }
+
+    /** 指定した投稿・コメント・ユーザーがない（404） */
+    @ExceptionHandler(NotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse notFound(NotFoundException e) {
+        return new ErrorResponse(e.getMessage());
+    }
+
+    /** URL の値の形が正しくない（/api/posts/abc など。400） */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse typeMismatch(MethodArgumentTypeMismatchException e) {
+        return new ErrorResponse("送られた内容が正しくありません");
+    }
+
     /** メールアドレスまたはパスワードが違う（401）。どちらが違うかは教えない */
     @ExceptionHandler(AuthenticationException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
@@ -64,7 +88,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponse notFound(NoResourceFoundException e) {
+    public ErrorResponse noResource(NoResourceFoundException e) {
         return new ErrorResponse("見つかりません");
     }
 

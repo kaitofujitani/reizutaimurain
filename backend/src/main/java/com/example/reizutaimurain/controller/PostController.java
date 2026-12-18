@@ -2,19 +2,25 @@ package com.example.reizutaimurain.controller;
 
 import com.example.reizutaimurain.dto.PageResponse;
 import com.example.reizutaimurain.dto.PostResponse;
+import com.example.reizutaimurain.dto.UpdatePostRequest;
 import com.example.reizutaimurain.security.LoginUser;
+import com.example.reizutaimurain.service.InvalidInputException;
 import com.example.reizutaimurain.service.PostService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A5 タイムラインを取得する・A6 投稿する（docs/api.md）。ログインしていなければ SecurityConfig が 401 を返す */
+/** A5 タイムライン・A6 投稿・A7 投稿の取得・A8 編集・A9 削除（docs/api.md）。ログインしていなければ SecurityConfig が 401 を返す */
 @RestController
 @RequestMapping("/api/posts")
 public class PostController {
@@ -44,5 +50,30 @@ public class PostController {
             @AuthenticationPrincipal LoginUser loginUser,
             @RequestParam(name = "body", required = false) String body) {
         return postService.create(loginUser.getId(), body);
+    }
+
+    /** A7：投稿を1件返す。なければ 404「この投稿は削除されました」 */
+    @GetMapping("/{id}")
+    public PostResponse get(@AuthenticationPrincipal LoginUser loginUser, @PathVariable long id) {
+        return postService.get(loginUser.getId(), id);
+    }
+
+    /** A8：本文を編集する。画像は変えられないので、images を送ってきたら 400 */
+    @PatchMapping("/{id}")
+    public PostResponse update(
+            @AuthenticationPrincipal LoginUser loginUser,
+            @PathVariable long id,
+            @RequestBody UpdatePostRequest request) {
+        if (request.images() != null) {
+            throw new InvalidInputException("編集できるのは本文だけです");
+        }
+        return postService.update(loginUser.getId(), id, request.body());
+    }
+
+    /** A9：投稿を削除する。コメント・いいねも一緒に消える */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal LoginUser loginUser, @PathVariable long id) {
+        postService.delete(loginUser.getId(), id);
     }
 }

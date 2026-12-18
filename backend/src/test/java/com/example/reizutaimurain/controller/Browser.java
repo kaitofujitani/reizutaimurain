@@ -33,6 +33,25 @@ class Browser {
         return send(MockMvcRequestBuilders.request(HttpMethod.POST, url).contentType(MediaType.APPLICATION_JSON).content(json), true);
     }
 
+    /** JSON を PATCH で送る（投稿の編集など） */
+    MvcResult patch(String url, String json) throws Exception {
+        return send(MockMvcRequestBuilders.request(HttpMethod.PATCH, url).contentType(MediaType.APPLICATION_JSON).content(json), true);
+    }
+
+    /** 本文なしの PUT（いいね・フォローなど） */
+    MvcResult put(String url) throws Exception {
+        return send(MockMvcRequestBuilders.request(HttpMethod.PUT, url), true);
+    }
+
+    MvcResult delete(String url) throws Exception {
+        return send(MockMvcRequestBuilders.request(HttpMethod.DELETE, url), true);
+    }
+
+    /** DELETE を、CSRF 対策のトークンを付けずに送る */
+    MvcResult deleteWithoutCsrf(String url) throws Exception {
+        return send(MockMvcRequestBuilders.request(HttpMethod.DELETE, url), false);
+    }
+
     /** multipart/form-data で送る（投稿など）。params は項目名と値 */
     MvcResult postMultipart(String url, Map<String, String> params) throws Exception {
         return send(multipart(url, params), true);
