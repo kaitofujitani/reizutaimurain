@@ -1,14 +1,23 @@
 // ログインが必要な画面（S3〜S8）の共通のヘッダー（docs/screens.md「共通：ヘッダー」）。
-// ユーザー検索（🔍・S8）と自分のアイコン（S5）は、その画面を作るときに足す
-import { AppBar, Button, Link, Toolbar } from "@mui/material";
-import { useState } from "react";
+// 自分のアイコンを押すと自分のプロフィール（S5）へ移る。ユーザー検索（🔍・S8）は、その画面を作るときに足す
+import { AppBar, Button, IconButton, Link, Toolbar } from "@mui/material";
+import { useEffect, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router";
 import { authApi } from "../api/auth";
+import type { Me } from "../types";
 import { APP_NAME } from "./AuthLayout";
+import { UserAvatar } from "./UserAvatar";
+import { profilePath } from "../paths";
 
 export function AppHeader() {
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
+
+  // 自分のアイコンを出すため。ログインが切れているときの移動は、それぞれの画面が行う
+  useEffect(() => {
+    authApi.me().then(setMe, () => undefined);
+  }, []);
 
   // ログアウトに失敗しても（通信の失敗など）、ログイン画面へ移る。サーバー側のトークンは期限で使えなくなる
   const logout = async () => {
@@ -29,6 +38,11 @@ export function AppHeader() {
         >
           {APP_NAME}
         </Link>
+        {me && (
+          <IconButton component={RouterLink} to={profilePath(me.username)} aria-label="自分のプロフィール" sx={{ mr: 1 }}>
+            <UserAvatar displayName={me.displayName} avatarUrl={me.avatarUrl} />
+          </IconButton>
+        )}
         <Button onClick={logout} disabled={loggingOut}>
           ログアウト
         </Button>

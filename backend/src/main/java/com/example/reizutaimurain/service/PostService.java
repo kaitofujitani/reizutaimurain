@@ -108,16 +108,27 @@ public class PostService {
             default -> throw new InvalidInputException(BAD_REQUEST_MESSAGE);
         };
         Cursor after = Cursor.decodeOrNull(cursor);
-
-        // 1件多く読み、21件目があれば続きがあると分かる
-        List<PostView> rows = postMapper.findTimeline(
+        return page(postMapper.findTimeline(
                 userId, following,
                 after == null ? null : after.createdAt(),
                 after == null ? null : after.id(),
-                PAGE_SIZE + 1);
+                PAGE_SIZE + 1));
+    }
+
+    /** ユーザーの投稿の一覧（A16）を新しい順に20件読む。ユーザーがいるかは呼ぶ側（UserService）が確かめる */
+    public PageResponse<PostResponse> byAuthor(long userId, long authorId, String cursor) {
+        Cursor after = Cursor.decodeOrNull(cursor);
+        return page(postMapper.findByAuthor(
+                authorId, userId,
+                after == null ? null : after.createdAt(),
+                after == null ? null : after.id(),
+                PAGE_SIZE + 1));
+    }
+
+    /** 21件まで読んだ結果を20件にし、21件目があれば続きの基準（nextCursor）を付ける */
+    private static PageResponse<PostResponse> page(List<PostView> rows) {
         boolean hasMore = rows.size() > PAGE_SIZE;
         List<PostView> page = hasMore ? rows.subList(0, PAGE_SIZE) : rows;
-
         String nextCursor = hasMore ? new Cursor(page.getLast().getCreatedAt(), page.getLast().getId()).encode() : null;
         return new PageResponse<>(page.stream().map(PostResponse::from).toList(), nextCursor);
     }

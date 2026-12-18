@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- follows テーブルの SQL。値は #{} のプレースホルダーで渡し、SQL に直接埋め込まない -->
+<mapper namespace="com.example.reizutaimurain.repository.FollowMapper">
+
+  <!-- 連打や通信の再送で2回届いても、1行だけにする（docs/features/f8-follow.md「4. 決まりごと」） -->
+  <insert id="insert">
+    INSERT INTO follows (follower_id, followee_id)
+    VALUES (#{followerId}, #{followeeId})
+    ON CONFLICT ON CONSTRAINT follows_follower_id_followee_id_key DO NOTHING
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM follows WHERE follower_id = #{followerId} AND followee_id = #{followeeId}
+  </delete>
+
+  <select id="exists" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM follows WHERE follower_id = #{followerId} AND followee_id = #{followeeId})
+  </select>
+
+  <select id="countFollowers" resultType="long">
+    SELECT COUNT(*) FROM follows WHERE followee_id = #{userId}
+  </select>
+
+  <!--
+    フォロー中（followers = false）・フォロワー（true）の一覧。新しくフォローした順（同じ日時なら id の大きい順）。
+    続きは OFFSET ではなく、前回の最後のフォローの (created_at, id) より古いものを取る
+  -->
+  <select id="findList" resultType="com.example.reizutaimurain.entity.UserView">
+    SELECT u.id, u.username, u.display_name, u.avatar_url, u.bio,
+           EXISTS (SELECT 1 FROM follows m WHERE m.follower_id = #{currentUserId} AND m.followee_id = u.id) AS followed_by_me,
+           u.id = #{currentUserId} AS me,
+           f.created_at AS followed_at,
+           f.id AS follow_id
+    FROM follows f
+    <choose>
+      <when test="followers">
+        JOIN users u ON u.id = f.follower_id
+        WHERE f.followee_id = #{userId}
+      </when>
+      <otherwise>
+        JOIN users u ON u.id = f.followee_id
+        WHERE f.follower_id = #{userId}
+      </otherwise>
+    </choose>
+    <if test="cursorCreatedAt != null">
+      AND (f.created_at, f.id) &lt; (#{cursorCreatedAt}, #{cursorId})
+    </if>
+    ORDER BY f.created_at DESC, f.id DESC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

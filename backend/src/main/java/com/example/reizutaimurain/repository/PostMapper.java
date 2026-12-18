@@ -40,4 +40,12 @@ public interface PostMapper {
             @Param("cursorCreatedAt") OffsetDateTime cursorCreatedAt,
             @Param("cursorId") Long cursorId,
             @Param("limit") int limit);
+
+    /** ユーザーの投稿の一覧（A16）。新しい順に limit 件まで読む。続きの読み込みは findTimeline と同じ */
+    List<PostView> findByAuthor(
+            @Param("authorId") long authorId,
+            @Param("currentUserId") long currentUserId,
+            @Param("cursorCreatedAt") OffsetDateTime cursorCreatedAt,
+            @Param("cursorId") Long cursorId,
+            @Param("limit") int limit);
 }
