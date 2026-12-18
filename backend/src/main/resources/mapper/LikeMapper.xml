@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- likes テーブルの SQL。値は #{} のプレースホルダーで渡し、SQL に直接埋め込まない -->
+<mapper namespace="com.example.reizutaimurain.repository.LikeMapper">
+
+  <select id="existsPost" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM posts WHERE id = #{postId})
+  </select>
+
+  <!-- 連打や通信の再送で2回届いても、1回分だけにする（docs/features/f6-like.md「4. 決まりごと」） -->
+  <insert id="insert">
+    INSERT INTO likes (post_id, user_id)
+    VALUES (#{postId}, #{userId})
+    ON CONFLICT ON CONSTRAINT likes_post_id_user_id_key DO NOTHING
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM likes WHERE post_id = #{postId} AND user_id = #{userId}
+  </delete>
+
+  <select id="countByPost" resultType="long">
+    SELECT COUNT(*) FROM likes WHERE post_id = #{postId}
+  </select>
+
+  <select id="exists" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM likes WHERE post_id = #{postId} AND user_id = #{userId})
+  </select>
+
+</mapper>

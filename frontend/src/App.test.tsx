@@ -48,7 +48,7 @@ function makePost(overrides: Partial<Post> = {}): Post {
 function fakeServer(options: { access?: boolean; refresh?: boolean } = {}) {
   const state = { access: options.access ?? false, refresh: options.refresh ?? false };
   const calls: Call[] = [];
-  const override: Record<string, (body: unknown) => Response> = {};
+  const override: Record<string, (body: unknown) => Response | Promise<Response>> = {};
   const login = () => {
     state.access = true;
     state.refresh = true;
@@ -569,5 +569,63 @@ describe("S4 投稿詳細", () => {
 
     await user.click(screen.getByRole("button", { name: "← 戻る" }));
     expect(await findTimeline()).toBeInTheDocument();
+  });
+});
+
+describe("いいね（F6）", () => {
+  it("T10 ♡ を押すとすぐ ♥ と数+1 に変わり、もう一度押すと取り消す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const post = makePost({ likeCount: 2 });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [post], nextCursor: null });
+    server.override[`PUT /api/posts/${post.id}/like`] = () => json(200, { likeCount: 3, likedByMe: true });
+    server.override[`DELETE /api/posts/${post.id}/like`] = () => json(200, { likeCount: 2, likedByMe: false });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const article = await screen.findByRole("article");
+    await user.click(within(article).getByRole("button", { name: "いいね" }));
+
+    const unlike = await within(article).findByRole("button", { name: "いいねを取り消す" });
+    expect(unlike).toHaveTextContent("♥ 3");
+    expect(within(article).getByText("いいね 3件（いいね済み）")).toBeInTheDocument();
+    expect(server.calls.find((c) => c.method === "PUT")?.xsrf).toBeTruthy();
+
+    await user.click(unlike);
+    expect(await within(article).findByRole("button", { name: "いいね" })).toHaveTextContent("♡ 2");
+    expect(server.calls.filter((c) => c.path === `/api/posts/${post.id}/like`).map((c) => c.method)).toEqual([
+      "PUT",
+      "DELETE",
+    ]);
+  });
+
+  it("サーバーの返事を待たずに表示を変え、失敗したら元に戻して「通信に失敗しました」と出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const post = makePost({ likeCount: 5 });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [post], nextCursor: null });
+    // 返事を待たせて、押した直後の表示を確かめる。そのあと通信の失敗にする
+    const pending: { fail?: () => void } = {};
+    server.override[`PUT /api/posts/${post.id}/like`] = () =>
+      new Promise((_, reject) => {
+        pending.fail = () => reject(new TypeError("Failed to fetch"));
+      });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const article = await screen.findByRole("article");
+    await user.click(within(article).getByRole("button", { name: "いいね" }));
+    expect(within(article).getByRole("button", { name: "いいねを取り消す" })).toHaveTextContent("♥ 6");
+
+    pending.fail?.();
+    expect(await screen.findByText("通信に失敗しました")).toBeInTheDocument();
+    expect(within(article).getByRole("button", { name: "いいね" })).toHaveTextContent("♡ 5");
+  });
+
+  it("投稿詳細（S4）でも押せる", async () => {
+    const post = makePost({ likeCount: 0 });
+    const { server, user, article } = await openDetail(post);
+    server.override[`PUT /api/posts/${post.id}/like`] = () => json(200, { likeCount: 1, likedByMe: true });
+
+    await user.click(within(article).getByRole("button", { name: "いいね" }));
+    expect(await within(article).findByRole("button", { name: "いいねを取り消す" })).toHaveTextContent("♥ 1");
   });
 });

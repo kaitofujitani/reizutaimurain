@@ -2,12 +2,14 @@
 // 表示するのはコメント数といいね数だけで、インプレッション数とリツイートは出さない。
 // 本文は文字として出す（React が HTML として解釈しないようにする）。
 // 一覧では本文を押すと投稿詳細（S4）へ移る。詳細（detail）では正確な日時と「編集」「削除」などのボタン（actions）を出す。
-// いいねの操作（F6）・プロフィール（S5）への移動は、その機能を作るときに足す
+// ♡ を押すと、ページを移動せずにいいね／取り消しが切り替わる（LikeButton）。
+// プロフィール（S5）への移動は、その機能を作るときに足す
 import { Box, Link, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 import { fullDateTime, relativeTime } from "../format";
 import type { Post } from "../types";
+import { LikeButton } from "./LikeButton";
 import { UserAvatar } from "./UserAvatar";
 import { VisuallyHidden } from "./VisuallyHidden";
 
@@ -69,20 +71,13 @@ export function PostCard({ post, detail = false, actions }: Props) {
             {edited}
           </Typography>
         )}
-        <Stack direction="row" spacing={3} sx={{ mt: 1, color: "text.secondary" }}>
+        <Stack direction="row" spacing={3} sx={{ mt: 1, color: "text.secondary", alignItems: "center" }}>
           {/* 見た目は記号と数字、読み上げは「コメント 3件」のように文字で読ませる */}
           <Typography variant="body2">
             <span aria-hidden>💬 {post.commentCount}</span>
             <VisuallyHidden>コメント {post.commentCount}件</VisuallyHidden>
           </Typography>
-          <Typography variant="body2" sx={{ color: post.likedByMe ? "error.main" : undefined }}>
-            <span aria-hidden>
-              {post.likedByMe ? "♥" : "♡"} {post.likeCount}
-            </span>
-            <VisuallyHidden>
-              いいね {post.likeCount}件{post.likedByMe && "（いいね済み）"}
-            </VisuallyHidden>
-          </Typography>
+          <LikeButton post={post} />
         </Stack>
       </Box>
     </Box>
