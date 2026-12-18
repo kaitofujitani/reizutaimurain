@@ -314,7 +314,9 @@ describe("S3 タイムライン", () => {
     expect(first.getByText("佐藤 花子")).toBeInTheDocument();
     expect(first.getByText(/@sato ・/)).toBeInTheDocument();
     expect(first.getByText("5分前")).toBeInTheDocument();
-    expect(first.getByText((_, el) => el?.textContent === "<b>太字にならない</b>\n2行目")).toBeInTheDocument();
+    expect(first.getByRole("link", { name: /太字にならない/ })).toHaveTextContent("<b>太字にならない</b>\n2行目", {
+      normalizeWhitespace: false,
+    });
     expect(articles[0].querySelector("b")).toBeNull();
     // 見た目は「💬 3」「♥ 12」、読み上げ用には文字で「コメント 3件」などを置く（aria-label には頼らない）
     expect(first.getByText("コメント 3件")).toBeInTheDocument();
@@ -422,6 +424,20 @@ describe("S3 タイムライン", () => {
     expect(screen.getByRole("tab", { name: "フォロー中" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("投稿の本文を押すと、投稿詳細（S4）へ移る", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const post = makePost({ body: "詳細を見る投稿" });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [post], nextCursor: null });
+    server.override[`GET /api/posts/${post.id}`] = () => json(200, post);
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.click(await screen.findByRole("link", { name: "詳細を見る投稿" }));
+
+    expect(await screen.findByRole("heading", { name: "投稿" })).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent(`/posts/${post.id}`);
+  });
+
   it("「もっと見る」で続きを下に足し、続きがなくなったらボタンを消す", async () => {
     const server = fakeServer({ access: true, refresh: true });
     const page1 = Array.from({ length: 20 }, (_, i) => makePost({ body: `1ページ目 ${i + 1}` }));
@@ -437,5 +453,121 @@ describe("S3 タイムライン", () => {
     expect(screen.getAllByRole("article")).toHaveLength(21);
     expect(screen.getAllByRole("article")[20]).toHaveTextContent("2ページ目 1");
     expect(screen.queryByRole("button", { name: "もっと見る" })).not.toBeInTheDocument();
+  });
+});
+
+/** 投稿詳細を開く。サーバーは post を返し、編集（PATCH）は送った本文で書き換えて返す */
+async function openDetail(post: Post) {
+  const server = fakeServer({ access: true, refresh: true });
+  server.override[`GET /api/posts/${post.id}`] = () => json(200, post);
+  server.override[`PATCH /api/posts/${post.id}`] = (body) =>
+    json(200, { ...post, body: (body as { body: string }).body, editedAt: new Date().toISOString() });
+  server.override[`DELETE /api/posts/${post.id}`] = () => noContent();
+  const user = userEvent.setup();
+  renderAt(`/posts/${post.id}`);
+  const article = await screen.findByRole("article");
+  return { server, user, article };
+}
+
+describe("S4 投稿詳細", () => {
+  it("投稿と正確な日時を出す。他人の投稿には「編集」「削除」を出さない（T13・T23）", async () => {
+    const { article } = await openDetail(makePost({ body: "他人の投稿", createdAt: "2026-12-11T01:00:00Z" }));
+
+    expect(article).toHaveTextContent("他人の投稿");
+    expect(within(article).getByText("2026/12/11 10:00")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "編集" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "削除" })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/インプレッション|リツイート/);
+  });
+
+  it("T22 自分の投稿を編集すると、新しい本文と「（編集済み）」を出す", async () => {
+    const post = makePost({ author: YAMADA, mine: true, body: "前の本文" });
+    const { server, user, article } = await openDetail(post);
+
+    await user.click(within(article).getByRole("button", { name: "編集" }));
+    const dialog = await screen.findByRole("dialog", { name: "投稿を編集" });
+    const input = within(dialog).getByLabelText("投稿の本文");
+    expect(input).toHaveValue("前の本文");
+    expect(within(dialog).getByText("4/280")).toBeInTheDocument();
+    expect(within(dialog).getByText("編集できるのは本文だけです。画像は変えられません")).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, "新しい本文");
+    await user.click(within(dialog).getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("article")).toHaveTextContent("新しい本文");
+    expect(screen.getByRole("article")).toHaveTextContent("（編集済み）");
+    const patch = server.calls.find((c) => c.method === "PATCH");
+    expect(patch).toMatchObject({ path: `/api/posts/${post.id}`, body: { body: "新しい本文" } });
+    expect(patch?.xsrf).toBeTruthy();
+  });
+
+  it("本文を変えずに「保存」したら、何も送らずに閉じる", async () => {
+    const { server, user, article } = await openDetail(makePost({ author: YAMADA, mine: true }));
+
+    await user.click(within(article).getByRole("button", { name: "編集" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(server.calls.some((c) => c.method === "PATCH")).toBe(false);
+    expect(screen.getByRole("article")).not.toHaveTextContent("（編集済み）");
+  });
+
+  it("「キャンセル」と Esc では変更を捨てて閉じる。空や281文字では保存できない", async () => {
+    const { server, user, article } = await openDetail(makePost({ author: YAMADA, mine: true, body: "元の本文" }));
+
+    await user.click(within(article).getByRole("button", { name: "編集" }));
+    let dialog = await screen.findByRole("dialog");
+    const input = within(dialog).getByLabelText("投稿の本文");
+    await user.clear(input);
+    expect(within(dialog).getByRole("button", { name: "保存" })).toBeDisabled();
+    await user.type(input, "あ".repeat(281));
+    expect(within(dialog).getByRole("button", { name: "保存" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // 開き直すと元の本文に戻っている。Esc でも閉じる
+    await user.click(within(article).getByRole("button", { name: "編集" }));
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("投稿の本文")).toHaveValue("元の本文");
+    await user.type(within(dialog).getByLabelText("投稿の本文"), "追加");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    expect(screen.getByRole("article")).toHaveTextContent("元の本文");
+    expect(server.calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+
+  it("T12 削除は確かめてから行い、キャンセルなら消さない。OK ならタイムラインへ戻る", async () => {
+    const post = makePost({ author: YAMADA, mine: true });
+    const { server, user, article } = await openDetail(post);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+
+    await user.click(within(article).getByRole("button", { name: "削除" }));
+    expect(confirm).toHaveBeenLastCalledWith("この投稿を削除しますか？");
+    expect(server.calls.some((c) => c.method === "DELETE")).toBe(false);
+
+    await user.click(within(article).getByRole("button", { name: "削除" }));
+    expect(await findTimeline()).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
+    expect(server.calls.find((c) => c.method === "DELETE")).toMatchObject({ path: `/api/posts/${post.id}` });
+    confirm.mockRestore();
+  });
+
+  it("削除された投稿の URL を開くと「この投稿は削除されました」と出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["GET /api/posts/5"] = () => json(404, { error: "この投稿は削除されました" });
+    renderAt("/posts/5");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("この投稿は削除されました");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("「← 戻る」で、URL を直接開いたときはタイムラインへ戻る", async () => {
+    const { user } = await openDetail(makePost());
+
+    await user.click(screen.getByRole("button", { name: "← 戻る" }));
+    expect(await findTimeline()).toBeInTheDocument();
   });
 });

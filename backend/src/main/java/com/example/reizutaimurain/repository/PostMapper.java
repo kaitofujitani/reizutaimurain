@@ -18,6 +18,15 @@ public interface PostMapper {
     /** 1件を、ログイン中のユーザーから見た形で読む */
     Optional<PostView> findView(@Param("id") long id, @Param("currentUserId") long currentUserId);
 
+    /** 1件を読む（編集・削除の前に、だれの投稿かを確かめる）。行を消されないよう、トランザクションの終わりまで押さえる */
+    Optional<Post> findByIdForUpdate(long id);
+
+    /** 本文を書き換え、編集日時（edited_at）と更新日時を今にする */
+    void updateBody(@Param("id") long id, @Param("body") String body);
+
+    /** 1件削除する。コメント・いいねは外部キーの ON DELETE CASCADE で一緒に消える */
+    void delete(long id);
+
     /**
      * タイムライン（A5）。新しい順に limit 件まで読む。
      *
