@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- comments テーブルの SQL。値は #{} のプレースホルダーで渡し、SQL に直接埋め込まない -->
+<mapper namespace="com.example.reizutaimurain.repository.CommentMapper">
+
+  <select id="existsPost" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM posts WHERE id = #{postId})
+  </select>
+
+  <select id="insert" resultType="long">
+    INSERT INTO comments (post_id, user_id, body)
+    VALUES (#{postId}, #{userId}, #{body})
+    RETURNING id
+  </select>
+
+  <!-- 画面に出すコメントの列。#{currentUserId} はログイン中のユーザー -->
+  <sql id="viewColumns">
+    c.id, c.post_id, c.body, c.created_at,
+    u.username     AS author_username,
+    u.display_name AS author_display_name,
+    u.avatar_url   AS author_avatar_url,
+    c.user_id = #{currentUserId} AS mine
+  </sql>
+
+  <select id="findView" resultType="com.example.reizutaimurain.entity.CommentView">
+    SELECT <include refid="viewColumns"/>
+    FROM comments c
+    JOIN users u ON u.id = c.user_id
+    WHERE c.id = #{id}
+  </select>
+
+  <!--
+    コメントの一覧（A10）。古い順（同じ日時なら id の小さい順）。
+    続きは OFFSET ではなく、前回の最後のコメントの (created_at, id) より新しいものを取る
+  -->
+  <select id="findByPost" resultType="com.example.reizutaimurain.entity.CommentView">
+    SELECT <include refid="viewColumns"/>
+    FROM comments c
+    JOIN users u ON u.id = c.user_id
+    WHERE c.post_id = #{postId}
+    <if test="cursorCreatedAt != null">
+      AND (c.created_at, c.id) &gt; (#{cursorCreatedAt}, #{cursorId})
+    </if>
+    ORDER BY c.created_at, c.id
+    LIMIT #{limit}
+  </select>
+
+  <select id="findUserIdForUpdate" resultType="long">
+    SELECT user_id FROM comments WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <delete id="delete">
+    DELETE FROM comments WHERE id = #{id}
+  </delete>
+
+</mapper>

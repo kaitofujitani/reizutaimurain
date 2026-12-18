@@ -42,6 +42,18 @@ export interface Post {
   editedAt: string | null;
 }
 
+/** コメント（docs/api.md「2.4 よく返すデータの形」の Comment） */
+export interface Comment {
+  id: number;
+  postId: number;
+  author: Author;
+  body: string;
+  /** ログイン中のユーザーのコメントか */
+  mine: boolean;
+  /** ISO 8601 の UTC */
+  createdAt: string;
+}
+
 /** 20件ずつ返す一覧（docs/api.md「2.3」）。nextCursor が null なら続きはない */
 export interface Page<T> {
   items: T[];
