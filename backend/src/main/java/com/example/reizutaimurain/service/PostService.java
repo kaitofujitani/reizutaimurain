@@ -6,11 +6,6 @@ import com.example.reizutaimurain.entity.Post;
 import com.example.reizutaimurain.entity.PostView;
 import com.example.reizutaimurain.repository.PostMapper;
 import com.example.reizutaimurain.validation.TextLength;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.Base64;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,7 +107,7 @@ public class PostService {
             case "following" -> true;
             default -> throw new InvalidInputException(BAD_REQUEST_MESSAGE);
         };
-        Cursor after = cursor == null || cursor.isEmpty() ? null : Cursor.decode(cursor);
+        Cursor after = Cursor.decodeOrNull(cursor);
 
         // 1件多く読み、21件目があれば続きがあると分かる
         List<PostView> rows = postMapper.findTimeline(
@@ -123,35 +118,7 @@ public class PostService {
         boolean hasMore = rows.size() > PAGE_SIZE;
         List<PostView> page = hasMore ? rows.subList(0, PAGE_SIZE) : rows;
 
-        String nextCursor = hasMore ? Cursor.of(page.getLast()).encode() : null;
+        String nextCursor = hasMore ? new Cursor(page.getLast().getCreatedAt(), page.getLast().getId()).encode() : null;
         return new PageResponse<>(page.stream().map(PostResponse::from).toList(), nextCursor);
-    }
-
-    /**
-     * 続きの読み込みの基準（最後の1件の日時と id）。画面には中身を使わせないので、まとめて Base64 にする
-     * （docs/api.md「2.3 続きの読み込み」）
-     */
-    record Cursor(OffsetDateTime createdAt, long id) {
-
-        static Cursor of(PostView post) {
-            return new Cursor(post.getCreatedAt(), post.getId());
-        }
-
-        String encode() {
-            String raw = createdAt.toInstant() + "|" + id;
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-        }
-
-        /** 形が正しくなければ 400 */
-        static Cursor decode(String value) {
-            try {
-                String raw = new String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8);
-                String[] parts = raw.split("\\|", 2);
-                Instant createdAt = Instant.parse(parts[0]);
-                return new Cursor(OffsetDateTime.ofInstant(createdAt, ZoneOffset.UTC), Long.parseLong(parts[1]));
-            } catch (RuntimeException e) {
-                throw new InvalidInputException(BAD_REQUEST_MESSAGE);
-            }
-        }
     }
 }

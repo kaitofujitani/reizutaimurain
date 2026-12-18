@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { Me, Page, Post } from "./types";
+import type { Comment, Me, Page, Post } from "./types";
 
 interface Call {
   method: string;
@@ -456,10 +456,26 @@ describe("S3 タイムライン", () => {
   });
 });
 
+let nextCommentId = 5000;
+
+/** テスト用のコメント */
+function makeComment(postId: number, overrides: Partial<Comment> = {}): Comment {
+  return {
+    id: nextCommentId++,
+    postId,
+    author: { username: "sato", displayName: "佐藤 花子", avatarUrl: null },
+    body: "いいですね！",
+    mine: false,
+    createdAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+    ...overrides,
+  };
+}
+
 /** 投稿詳細を開く。サーバーは post を返し、編集（PATCH）は送った本文で書き換えて返す */
-async function openDetail(post: Post) {
+async function openDetail(post: Post, comments: Page<Comment> = { items: [], nextCursor: null }) {
   const server = fakeServer({ access: true, refresh: true });
   server.override[`GET /api/posts/${post.id}`] = () => json(200, post);
+  server.override[`GET /api/posts/${post.id}/comments`] = () => json(200, comments);
   server.override[`PATCH /api/posts/${post.id}`] = (body) =>
     json(200, { ...post, body: (body as { body: string }).body, editedAt: new Date().toISOString() });
   server.override[`DELETE /api/posts/${post.id}`] = () => noContent();
@@ -627,5 +643,87 @@ describe("いいね（F6）", () => {
 
     await user.click(within(article).getByRole("button", { name: "いいね" }));
     expect(await within(article).findByRole("button", { name: "いいねを取り消す" })).toHaveTextContent("♥ 1");
+  });
+});
+
+describe("コメント（F5）", () => {
+  it("コメントを古い順に出し、自分のコメントにだけ「削除」を出す。本文は文字のまま出す", async () => {
+    const post = makePost({ author: YAMADA, mine: true, commentCount: 2 });
+    const older = makeComment(post.id, { body: "<b>古い</b>", createdAt: "2026-12-11T01:00:00Z" });
+    const mine = makeComment(post.id, { author: YAMADA, body: "自分のコメント", mine: true });
+    await openDetail(post, { items: [older, mine], nextCursor: null });
+
+    const list = await screen.findByRole("list", { name: "コメント" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("佐藤 花子 @sato ・ 12月11日");
+    expect(items[0]).toHaveTextContent("<b>古い</b>");
+    expect(items[0].querySelector("b")).toBeNull();
+    // 自分の投稿についた他人のコメントにも「削除」は出さない（T13）
+    expect(within(items[0]).queryByRole("button", { name: "削除" })).not.toBeInTheDocument();
+    expect(within(items[1]).getByRole("button", { name: "削除" })).toBeInTheDocument();
+  });
+
+  it("T11 コメントすると一覧の一番下に足し、コメント数を1増やす。入力欄は空に戻す", async () => {
+    const post = makePost({ commentCount: 1 });
+    const { server, user, article } = await openDetail(post, { items: [makeComment(post.id)], nextCursor: null });
+    server.override[`POST /api/posts/${post.id}/comments`] = (body) =>
+      json(201, makeComment(post.id, { author: YAMADA, mine: true, body: (body as { body: string }).body }));
+
+    const input = await screen.findByLabelText("コメントの本文");
+    const send = screen.getByRole("button", { name: "送信" });
+    expect(send).toBeDisabled();
+    await user.type(input, "  ");
+    expect(send).toBeDisabled();
+    await user.type(input, "私もそう思います");
+    expect(screen.getByText("10/280")).toBeInTheDocument();
+    await user.click(send);
+
+    const items = await within(screen.getByRole("list", { name: "コメント" })).findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[1]).toHaveTextContent("私もそう思います");
+    expect(input).toHaveValue("");
+    expect(within(article).getByText("コメント 2件")).toBeInTheDocument();
+    expect(server.calls.find((c) => c.method === "POST" && c.path.endsWith("/comments"))?.body).toEqual({
+      body: "  私もそう思います",
+    });
+  });
+
+  it("自分のコメントは確かめてから削除し、コメント数を1減らす。キャンセルなら消さない", async () => {
+    const post = makePost({ commentCount: 1 });
+    const mine = makeComment(post.id, { author: YAMADA, mine: true, body: "消すコメント" });
+    const { server, user, article } = await openDetail(post, { items: [mine], nextCursor: null });
+    server.override[`DELETE /api/comments/${mine.id}`] = () => noContent();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const list = await screen.findByRole("list", { name: "コメント" });
+
+    await user.click(within(list).getByRole("button", { name: "削除" }));
+    expect(confirm).toHaveBeenLastCalledWith("このコメントを削除しますか？");
+    expect(server.calls.some((c) => c.method === "DELETE")).toBe(false);
+
+    await user.click(within(list).getByRole("button", { name: "削除" }));
+    await waitFor(() => expect(within(list).queryAllByRole("listitem")).toHaveLength(0));
+    expect(within(article).getByText("コメント 0件")).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it("「もっと見る」で続きを下に足す。先にコメントしたものが続きに入っていても2回は出さない", async () => {
+    const post = makePost({ commentCount: 21 });
+    const page1 = Array.from({ length: 20 }, (_, i) => makeComment(post.id, { body: `コメント ${i + 1}` }));
+    const mineNew = makeComment(post.id, { author: YAMADA, mine: true, body: "今書いたコメント" });
+    const { server, user } = await openDetail(post, { items: page1, nextCursor: "C1" });
+    server.override[`POST /api/posts/${post.id}/comments`] = () => json(201, mineNew);
+    server.override[`GET /api/posts/${post.id}/comments?cursor=C1`] = () =>
+      json(200, { items: [makeComment(post.id, { body: "コメント 21" }), mineNew], nextCursor: null });
+
+    await user.type(await screen.findByLabelText("コメントの本文"), "今書いたコメント");
+    await user.click(screen.getByRole("button", { name: "送信" }));
+    await screen.findByText("今書いたコメント");
+    await user.click(screen.getByRole("button", { name: "もっと見る" }));
+
+    await screen.findByText("コメント 21");
+    expect(screen.getAllByText("今書いたコメント")).toHaveLength(1);
+    expect(within(screen.getByRole("list", { name: "コメント" })).getAllByRole("listitem")).toHaveLength(22);
+    expect(screen.queryByRole("button", { name: "もっと見る" })).not.toBeInTheDocument();
   });
 });
