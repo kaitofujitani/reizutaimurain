@@ -244,6 +244,34 @@ LIMIT 20;
 
 - キーワードに含まれる `%` と `_` は、ワイルドカードとして扱われないようにエスケープしてから渡す
 - 前方一致でない部分一致（`'%…%'`）は普通のインデックスが効かない。ユーザーが増えて遅くなったら、PostgreSQL の拡張 `pg_trgm` で `username` に GIN インデックスを付ける
+- 検索結果のフォローボタン（F9-2）のために、自分がフォローしているかも同じ SQL で取る。行ごとに確かめると N+1 問題になる（下の「一覧で1件ごとに SQL を呼ばない」）
+
+```sql
+SELECT u.*,
+  EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = :current_user_id AND f.followee_id = u.id) AS followed_by_me
+FROM users u
+WHERE u.username ILIKE '%' || :keyword || '%'
+ORDER BY (lower(u.username) = lower(:keyword)) DESC, lower(u.username)
+LIMIT 20;
+```
+
+### 一覧で1件ごとに SQL を呼ばない（N+1 問題）
+
+一覧を1回の SQL で取ったあと、行ごとに追加の SQL を呼ぶと、20件の一覧で SQL が 1＋20回になる（N+1 問題）。データが少ないうちは気づきにくく、件数が増えるほど遅くなる。
+
+- 投稿者・件数・自分がいいね済みかなど、1行に1つ決まる値は、上の例のように JOIN やサブクエリで一覧と同じ SQL で取る
+- 1行に複数ある値（投稿の画像）は、一覧を取ったあとに `IN` でまとめて1回で取り、アプリ側で投稿ごとに分ける（SQL は全部で2回）
+- 画像を一覧の SQL に JOIN しない。1つの投稿が画像の枚数だけの行に分かれ、`LIMIT` が投稿の件数でなく行の数になってしまう
+
+```sql
+-- 投稿の画像：一覧で取った投稿の id をまとめて渡す
+SELECT post_id, image_url, position
+FROM post_images
+WHERE post_id IN (:post_ids)
+ORDER BY post_id, position;
+```
+
+- 画像の表示用 URL（署名付き URL）は、DB を読まずにアプリの中で作れるので、1枚ずつ作ってよい
 
 ### 続きの読み込み（20件ずつ）
 
