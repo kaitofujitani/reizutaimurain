@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「4. 機能要件」の詳しい内容） |
-| 更新日 | 2026-12-16 |
+| 更新日 | 2026-12-21 |
 
 機能ごとの詳しい内容（処理の流れ・入力のルール・決まりごと・作らないもの・ユースケース）は、それぞれの**機能定義書**に書いています。
 優先度は **Must** = 最初のリリースに必須、**Should** = あると望ましい、**Could** = 余裕があれば作る、の3段階です。
@@ -13,7 +13,7 @@
 | No. | 機能 | 機能定義書 | 内訳 |
 |---|---|---|---|
 | F1 | ユーザー登録・ログイン | [f1-auth.md](features/f1-auth.md) | F1-1 ユーザー登録（Must）、F1-2 ログイン（Must）、F1-3 ログアウト（Must）、F1-4 ログインの確認（Must） |
-| F2 | タイムライン | [f2-timeline.md](features/f2-timeline.md) | F2-1 「すべて」タブ（Must）、F2-2 「フォロー中」タブ（Must）、F2-3 件数の表示（Must）、F2-4 続きの読み込み（Should） |
+| F2 | タイムライン | [f2-timeline.md](features/f2-timeline.md) | F2-1 「すべて」タブ（Must）、F2-2 「フォロー中」タブ（Must）、F2-3 件数の表示（Must）、F2-4 続きの読み込み（Should）、F2-5 最新の読み込み（Should）、F2-6 新着の通知（Should） |
 | F3 | 投稿 | [f3-post.md](features/f3-post.md) | F3-1 投稿の作成（Must）、F3-2 投稿の詳細（Must）、F3-3 投稿の削除（Must）、F3-4 投稿の編集（Must） |
 | F4 | 画像投稿 | [f4-image.md](features/f4-image.md) | F4-1 画像の添付（Must）、F4-2 画像の表示（Must）、F4-3 画像の拡大（Could） |
 | F5 | コメント | [f5-comment.md](features/f5-comment.md) | F5-1 コメントの作成（Must）、F5-2 コメントの一覧（Must）、F5-3 コメントの削除（Should） |

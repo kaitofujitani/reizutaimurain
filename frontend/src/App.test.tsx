@@ -1,9 +1,10 @@
 // 画面の動きのテスト。fetch を偽のサーバーに差し替え、送った API と画面の表示を確かめる
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { NEW_POSTS_CHECK_INTERVAL_MS } from "./pages/TimelinePage";
 import type { Comment, Me, Page, Post, UserProfile, UserSummary } from "./types";
 
 interface Call {
@@ -118,6 +119,9 @@ function CurrentUrl() {
   const location = useLocation();
   return <output data-testid="url">{location.pathname + location.search}</output>;
 }
+
+/** 新しい投稿があるかを確かめる間隔（60秒）だけ時間を進める（そのあいだの通信の返事も待つ） */
+const waitCheckInterval = () => act(() => vi.advanceTimersByTimeAsync(NEW_POSTS_CHECK_INTERVAL_MS));
 
 function renderAt(path: string) {
   return render(
@@ -453,6 +457,110 @@ describe("S3 タイムライン", () => {
     expect(screen.getAllByRole("article")).toHaveLength(21);
     expect(screen.getAllByRole("article")[20]).toHaveTextContent("2ページ目 1");
     expect(screen.queryByRole("button", { name: "もっと見る" })).not.toBeInTheDocument();
+  });
+
+  it("新しい投稿は自動では出さず、「最新を読み込む」を押すと今のタブの最初の20件を読み直す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const old = makePost({ body: "前からある投稿" });
+    server.override["GET /api/posts?tab=following"] = () => json(200, { items: [old], nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/?tab=following");
+
+    expect(await screen.findByText("前からある投稿")).toBeInTheDocument();
+    // ほかの人が投稿した（サーバーの返事が変わった）。押すまでは一覧は変わらない
+    const fresh = makePost({ body: "ほかの人の新しい投稿" });
+    server.override["GET /api/posts?tab=following"] = () => json(200, { items: [fresh, old], nextCursor: null });
+    expect(screen.queryByText("ほかの人の新しい投稿")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "最新を読み込む" }));
+
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2));
+    expect(screen.getAllByRole("article")[0]).toHaveTextContent("ほかの人の新しい投稿");
+    expect(screen.getAllByRole("article")[1]).toHaveTextContent("前からある投稿");
+    const loads = server.calls.filter((c) => c.path === "/api/posts?tab=following");
+    expect(loads).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "最新を読み込む" })).toBeEnabled();
+  });
+
+  it("「最新を読み込む」に失敗したら、エラーを出して今の一覧は残す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [makePost({ body: "表示中の投稿" })], nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    expect(await screen.findByText("表示中の投稿")).toBeInTheDocument();
+    server.override["GET /api/posts?tab=all"] = () => Promise.reject(new TypeError("Failed to fetch"));
+    await user.click(screen.getByRole("button", { name: "最新を読み込む" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("通信に失敗しました");
+    expect(screen.getByText("表示中の投稿")).toBeInTheDocument();
+  });
+
+  describe("新着の通知", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it("60秒ごとに確かめ、新しい投稿があれば一覧は変えずに知らせる。押すと一番上までスクロールして読み直す", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+      const server = fakeServer({ access: true, refresh: true });
+      const old = makePost({ body: "前からある投稿" });
+      server.override["GET /api/posts?tab=all"] = () => json(200, { items: [old], nextCursor: null });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderAt("/");
+      expect(await screen.findByText("前からある投稿")).toBeInTheDocument();
+
+      // 新しい投稿がまだないうちは、60秒たっても何も出さない
+      await waitCheckInterval();
+      expect(server.calls.filter((c) => c.path === "/api/posts?tab=all")).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: /新しい投稿があります/ })).not.toBeInTheDocument();
+
+      // ほかの人が投稿した。次に確かめたときに知らせるが、一覧には足さない
+      const fresh = makePost({ body: "ほかの人の新しい投稿" });
+      server.override["GET /api/posts?tab=all"] = () => json(200, { items: [fresh, old], nextCursor: null });
+      await waitCheckInterval();
+      const banner = await screen.findByRole("button", { name: /新しい投稿があります/ });
+      // 読み上げでも出たことが伝わるよう、<output>（role="status"）の中に出す
+      expect(banner.closest("output")).not.toBeNull();
+      expect(screen.queryByText("ほかの人の新しい投稿")).not.toBeInTheDocument();
+
+      await user.click(banner);
+
+      expect(await screen.findByText("ほかの人の新しい投稿")).toBeInTheDocument();
+      expect(screen.getAllByRole("article")[0]).toHaveTextContent("ほかの人の新しい投稿");
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+      expect(screen.queryByRole("button", { name: /新しい投稿があります/ })).not.toBeInTheDocument();
+    });
+
+    it("自分の投稿は知らせない。タブを切り替えたら通知は消える", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const server = fakeServer({ access: true, refresh: true });
+      let items: Post[] = [];
+      server.override["GET /api/posts?tab=all"] = () => json(200, { items, nextCursor: null });
+      server.override["POST /api/posts"] = (body) => {
+        const post = makePost({ author: YAMADA, body: (body as { body: string }).body, mine: true });
+        items = [post, ...items];
+        return json(201, post);
+      };
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderAt("/");
+
+      await user.type(await screen.findByLabelText("投稿の本文"), "自分の投稿");
+      await user.click(screen.getByRole("button", { name: "投稿" }));
+      expect(await screen.findByText("自分の投稿")).toBeInTheDocument();
+      await waitCheckInterval();
+      expect(screen.queryByRole("button", { name: /新しい投稿があります/ })).not.toBeInTheDocument();
+
+      // ほかの人が投稿したので知らせる。「フォロー中」に切り替えると消える
+      items = [makePost({ body: "ほかの人の投稿" }), ...items];
+      await waitCheckInterval();
+      expect(await screen.findByRole("button", { name: /新しい投稿があります/ })).toBeInTheDocument();
+      await user.click(screen.getByRole("tab", { name: "フォロー中" }));
+      expect(await screen.findByText("まだ投稿がありません。ユーザーを検索してフォローしてみましょう")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /新しい投稿があります/ })).not.toBeInTheDocument();
+    });
   });
 });
 

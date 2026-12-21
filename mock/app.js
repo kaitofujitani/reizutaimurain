@@ -14,6 +14,7 @@ const MAX_IMAGES = 4;            // 1投稿の画像の最大枚数（F4）
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 画像1枚の最大サイズ（F4）
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const PAGE_SIZE = 20;            // 一覧の1回の読み込み件数（F2-4 など）
+const NEW_POSTS_CHECK_MS = 60 * 1000; // 新しい投稿があるかを確かめる間隔（F2-6）
 const IDLE_LIMIT_MS = 30 * 60 * 1000; // 30分操作がなければログアウト（要件定義書 Q4）
 
 const APP_NAME = 'RaiseTL';      // 画面に出すアプリ名
@@ -668,15 +669,20 @@ function composeForm(me) {
 }
 
 // S3 タイムライン（F2）
-function timelinePage(me, params) {
-  const tab = params.get('tab') === 'following' ? 'following' : 'all';
-  let posts = db.posts.slice();
+// タブに出す投稿（新しい順）。data は db か、読み直したデータ
+function timelinePosts(data, me, tab) {
+  let posts = data.posts.slice();
   if (tab === 'following') {
-    const ids = new Set(db.follows.filter((f) => f.followerId === me.id).map((f) => f.followeeId));
+    const ids = new Set(data.follows.filter((f) => f.followerId === me.id).map((f) => f.followeeId));
     ids.add(me.id);
     posts = posts.filter((p) => ids.has(p.userId));
   }
-  posts.sort(newestFirst);
+  return posts.sort(newestFirst);
+}
+
+function timelinePage(me, params) {
+  const tab = params.get('tab') === 'following' ? 'following' : 'all';
+  const posts = timelinePosts(db, me, tab);
 
   const tabs = h('nav', { class: 'tabs', 'aria-label': 'タイムラインの種類' },
     h('a', { href: '#/', 'aria-current': tab === 'all' ? 'page' : null }, 'すべて'),
@@ -693,7 +699,25 @@ function timelinePage(me, params) {
     list = h('div', { class: 'notice' }, h('p', null, 'まだ投稿がありません。最初の投稿をしてみましょう'));
   }
 
-  return h('main', null, composeForm(me), tabs, list);
+  // 新しい投稿は一覧に勝手に足さない。押したときだけ、保存してあるデータを読み直して描き直す（F2-5「最新を読み込む」）
+  const reload = h('div', { class: 'more' },
+    h('button', { type: 'button', class: 'btn-text', onclick: () => { db = loadData(); render(); } }, '最新を読み込む'));
+
+  // 60秒ごとに新しい投稿があるかだけを確かめ、あれば画面に浮かせて知らせる（F2-6）。
+  // 押すと一番上までスクロールして読み直す。タイマーは描き直すたびに render() が止める
+  const shownIds = new Set(posts.map((p) => p.id));
+  const banner = h('output', { class: 'new-posts' });
+  newPostsTimer = setInterval(() => {
+    if (document.hidden || banner.firstChild) return;
+    if (!timelinePosts(loadData(), me, tab).some((p) => !shownIds.has(p.id))) return;
+    banner.append(h('button', {
+      type: 'button',
+      class: 'btn',
+      onclick: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); db = loadData(); render(); },
+    }, h('span', { 'aria-hidden': 'true' }, '↑ '), '新しい投稿があります'));
+  }, NEW_POSTS_CHECK_MS);
+
+  return h('main', null, banner, composeForm(me), tabs, reload, list);
 }
 
 // S4 投稿詳細（F3-2〜4・F5）
@@ -926,8 +950,13 @@ function parseHash() {
 }
 
 let lastPath = null;
+let newPostsTimer = null; // タイムラインで新しい投稿を確かめるタイマー（F2-6）
 
 function render() {
+  // 画面を描き直すときは、前の画面のタイマーを止める（タイムラインなら描き直したときにまた始まる）
+  clearInterval(newPostsTimer);
+  newPostsTimer = null;
+
   const app = document.getElementById('app');
   const { path, params } = parseHash();
   const me = currentUser();
