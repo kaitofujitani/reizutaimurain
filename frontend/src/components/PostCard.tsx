@@ -74,7 +74,8 @@ export function PostCard({ post, detail = false, actions }: Props) {
             <span aria-hidden>💬 {post.commentCount}</span>
             <VisuallyHidden>コメント {post.commentCount}件</VisuallyHidden>
           </Typography>
-          <LikeButton post={post} />
+          {/* サーバーから新しい値が来たら（「最新を読み込む」で読み直したときなど）、押したときの表示を捨てて新しい値を出す */}
+          <LikeButton key={`${post.likeCount}:${post.likedByMe}`} post={post} />
         </Stack>
       </Box>
     </Box>

@@ -1,6 +1,6 @@
 // フォローのボタン（docs/features/f8-follow.md「3.1」、docs/screens.md「2.5」）。
 // フォローしていないときは「フォロー」、しているときは「フォロー中」。「フォロー中」にマウスを乗せると
-// 「フォロー解除」と表示を変える（押し間違いを防ぐ。確認のメッセージは出さない）。
+// 「フォロー解除」と表示を変える（押し間違いを防ぐ。確認のメッセージは出さない）。キーボードで選んだときも同じ。
 // 押すとサーバーの返事を待たずに表示を変え、失敗したら元に戻して「通信に失敗しました」と出す（いいねと同じ）
 import { Button, Snackbar } from "@mui/material";
 import { useRef, useState } from "react";
@@ -60,6 +60,10 @@ export function FollowButton({ username, followedByMe: initialFollowed, follower
         onClick={toggle}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
+        // キーボードで選んだときも「フォロー解除」と出す（マウスを使わない人にも、押すと解除になると分かるように）
+        // （マウスで押したあとのフォーカスでは変えない。onFocusVisible はキーボードで選んだときだけ呼ばれる）
+        onFocusVisible={() => setHover(true)}
+        onBlur={() => setHover(false)}
         sx={{ flexShrink: 0, minWidth: 112, borderRadius: 999 }}
       >
         {label}

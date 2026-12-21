@@ -12,6 +12,7 @@ import { postsApi } from "../api/posts";
 import { AppHeader } from "../components/AppHeader";
 import { CommentForm } from "../components/CommentForm";
 import { CommentItem } from "../components/CommentItem";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditPostDialog } from "../components/EditPostDialog";
 import { PostCard } from "../components/PostCard";
 import { VisuallyHidden } from "../components/VisuallyHidden";
@@ -49,6 +50,8 @@ export function PostDetailPage() {
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // 削除の確認画面で確かめているもの（投稿か、どのコメントか）。null なら閉じている
+  const [confirming, setConfirming] = useState<{ kind: "post" } | { kind: "comment"; comment: Comment } | null>(null);
 
   const current = loaded?.id === id ? loaded : null;
   const post = current?.post ?? null;
@@ -91,8 +94,9 @@ export function PostDetailPage() {
   // この画面から開いた（アプリの中から移ってきた）なら前の画面へ、URL を直接開いたならタイムラインへ戻る
   const back = () => (location.key === "default" ? navigate("/") : navigate(-1));
 
+  // 確認画面で「削除」を押したあとに呼ぶ
   const remove = async () => {
-    if (!post || !window.confirm("この投稿を削除しますか？")) return;
+    if (!post) return;
     setActionError(null);
     setDeleting(true);
     try {
@@ -138,8 +142,8 @@ export function PostDetailPage() {
     }
   };
 
+  // 確認画面で「削除」を押したあとに呼ぶ
   const removeComment = async (comment: Comment) => {
-    if (!window.confirm("このコメントを削除しますか？")) return;
     setActionError(null);
     setDeletingCommentId(comment.id);
     try {
@@ -187,7 +191,7 @@ export function PostDetailPage() {
                     <Button size="small" variant="outlined" onClick={() => setEditing(true)}>
                       編集
                     </Button>
-                    <Button size="small" variant="outlined" color="error" onClick={remove} disabled={deleting}>
+                    <Button size="small" variant="outlined" color="error" onClick={() => setConfirming({ kind: "post" })} disabled={deleting}>
                       削除
                     </Button>
                   </Stack>
@@ -199,7 +203,7 @@ export function PostDetailPage() {
             {comments && (
               <Box component="ul" aria-label="コメント" sx={{ listStyle: "none", m: 0, p: 0 }}>
                 {comments.items.map((c) => (
-                  <CommentItem key={c.id} comment={c} onDelete={removeComment} deleting={deletingCommentId === c.id} />
+                  <CommentItem key={c.id} comment={c} onDelete={(comment) => setConfirming({ kind: "comment", comment })} deleting={deletingCommentId === c.id} />
                 ))}
               </Box>
             )}
@@ -215,6 +219,17 @@ export function PostDetailPage() {
         {editing && post && (
           <EditPostDialog post={post} onClose={() => setEditing(false)} onSaved={saved} onUnauthorized={toLogin} />
         )}
+        <ConfirmDialog
+          open={confirming !== null}
+          message={confirming?.kind === "comment" ? "このコメントを削除しますか？" : "この投稿を削除しますか？"}
+          confirmLabel="削除"
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            if (confirming?.kind === "comment") void removeComment(confirming.comment);
+            else void remove();
+            setConfirming(null);
+          }}
+        />
       </Container>
     </>
   );
