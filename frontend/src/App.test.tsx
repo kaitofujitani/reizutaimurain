@@ -517,6 +517,25 @@ describe("S3 タイムライン", () => {
     );
   });
 
+  it("いいねしたあとに別の画面で取り消してから「最新を読み込む」で読み直したら、取り消したあとの数を出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const post = makePost({ body: "いいねする投稿", likeCount: 0, likedByMe: false });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [post], nextCursor: null });
+    server.override[`PUT /api/posts/${post.id}/like`] = () => json(200, { likeCount: 1, likedByMe: true });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const article = (await screen.findAllByRole("article"))[0];
+    await user.click(within(article).getByRole("button", { name: "いいね" }));
+    expect(await within(article).findByRole("button", { name: "いいねを取り消す" })).toHaveTextContent("♥ 1");
+
+    // 別の画面で取り消したので、サーバーは最初に読み込んだときと同じ値（0件・いいねなし）を返す
+    await user.click(screen.getByRole("button", { name: "最新を読み込む" }));
+    await waitFor(() =>
+      expect(within(screen.getAllByRole("article")[0]).getByRole("button", { name: "いいね" })).toHaveTextContent("♡ 0"),
+    );
+  });
+
   describe("新着の通知", () => {
     afterEach(() => {
       vi.useRealTimers();
