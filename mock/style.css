@@ -312,3 +312,16 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .post-actions { gap: 12px; }
   .comment { padding-left: 16px; }
 }
+
+/* 「新しい投稿があります」（F2-6）。スクロールしていても見えるよう、ヘッダーのすぐ下に浮かせる */
+.new-posts {
+  position: fixed;
+  top: 72px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  z-index: 15; /* ヘッダー（z-index: 10）より上に出す */
+  pointer-events: none;
+}
+.new-posts button { pointer-events: auto; border-radius: 999px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }

@@ -58,6 +58,7 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 - 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）・S4 投稿詳細（`PostDetailPage`。コメントも）・S5 プロフィール（`ProfilePage`）・S7 フォロー・フォロワー一覧（`FollowListPage`）。投稿の表示は `components/PostCard`（S4 では `detail`）、編集は `components/EditPostDialog`（開いているあいだだけ描画し、開くたびに今の本文から始める）
 - いいね（`LikeButton`）とフォロー（`FollowButton`）は、押したらサーバーの返事を待たずに表示を変え、失敗したら戻して「通信に失敗しました」を出す。送っているあいだの次のクリックは無視する
 - プロフィールへのリンクは `components/UserLinks`（アイコンと名前）、URL は `paths.ts`
+- タイムラインの一覧は自動で入れ替えない（WebSocket は使わない）。新しい投稿は「最新を読み込む」か「新しい投稿があります」を押したときだけ読み直す。60秒ごと（`NEW_POSTS_CHECK_INTERVAL_MS`）に確かめるのは新しい投稿があるかだけ（[F2 機能定義書](docs/features/f2-timeline.md)「4. 決まりごと」）
 - 一覧は 20件ずつで、続きは API が返す `nextCursor` を `?cursor=` に付けて読む（バックエンドは `service/Cursor`。投稿は新しい順、コメントは古い順。OFFSET は使わない）
 - 入力のルールは `validation.ts`（サーバーと同じルール。重複はサーバーだけが確かめる）
 - テストは Vitest と Testing Library で、`fetch` を偽のサーバーに差し替えて画面の動きを確かめる（`App.test.tsx`）
