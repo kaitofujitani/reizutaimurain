@@ -5,6 +5,8 @@ import com.example.reizutaimurain.service.DuplicateUserException;
 import com.example.reizutaimurain.service.ForbiddenException;
 import com.example.reizutaimurain.service.InvalidInputException;
 import com.example.reizutaimurain.service.NotFoundException;
+import com.example.reizutaimurain.service.PayloadTooLargeException;
+import com.example.reizutaimurain.service.UploadedImage;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** エラーを docs/api.md「2.1 エラーの形」・「2.2 状態コード」で返す */
@@ -49,6 +52,16 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse invalidInput(InvalidInputException e) {
         return new ErrorResponse(e.getMessage());
+    }
+
+    /**
+     * 画像が大きすぎる（413）。1枚5MBを超えた（PostService が確かめる）か、
+     * 送信の全体が大きすぎて Spring が受け取る前に断った（MaxUploadSizeExceededException）
+     */
+    @ExceptionHandler({PayloadTooLargeException.class, MaxUploadSizeExceededException.class})
+    @ResponseStatus(HttpStatus.CONTENT_TOO_LARGE)
+    public ErrorResponse tooLarge(Exception e) {
+        return new ErrorResponse(UploadedImage.MESSAGE);
     }
 
     /** 権限がない（403）。他人の投稿・コメントを変えようとした */

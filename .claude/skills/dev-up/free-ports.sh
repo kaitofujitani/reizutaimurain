@@ -1,13 +1,14 @@
 #!/bin/bash
-# 開発用のポート（画面 5173・バックエンド 8080・DB 5432）を空ける。/dev-up スキルから使う。
+# 開発用のポート（画面 5173・バックエンド 8080・DB 5432・S3 の代わりの RustFS 9000）を空ける。/dev-up スキルから使う。
 # 使っているプロセス・コンテナを表示してから止める。
-#   引数なし : 5432 がこのプロジェクトの DB（reizutaimurain-db-1）なら、そのまま使うので止めない
-#   --stop   : このプロジェクトの DB も含めて、すべて止める（開発用サーバーの停止）
+#   引数なし : 5432・9000 がこのプロジェクトの DB（reizutaimurain-db-1）・RustFS（reizutaimurain-s3-1）なら、そのまま使うので止めない
+#   --stop   : このプロジェクトの DB・RustFS も含めて、すべて止める（開発用サーバーの停止）
 # 空けられなかったポートがあれば exit 1。
 # 注意: macOS 標準の bash（3.2）は "$pid（" のように変数の直後に全角文字があると変数名の一部と読むので、${pid} のように囲む。
 
-PORTS="5173 8080 5432"
-PROJECT_DB_CONTAINER="reizutaimurain-db-1"
+PORTS="5173 8080 5432 9000"
+# このプロジェクトの compose.yaml のコンテナ（DB と RustFS）。データはボリュームに残る
+PROJECT_CONTAINERS="reizutaimurain-db-1 reizutaimurain-s3-1"
 STOP_ALL=false
 [ "${1:-}" = "--stop" ] && STOP_ALL=true
 
@@ -28,12 +29,16 @@ publishing_containers() {
   docker_up && docker ps --filter "publish=$1" --format '{{.Names}}'
 }
 
+is_project_container() {
+  case " $PROJECT_CONTAINERS " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+}
+
 free_port() {
   local port=$1
 
   for c in $(publishing_containers "$port"); do
-    if [ "$c" = "$PROJECT_DB_CONTAINER" ] && ! $STOP_ALL; then
-      echo "[$port] このプロジェクトの DB（${c}）が使用中。そのまま使う"
+    if is_project_container "$c" && ! $STOP_ALL; then
+      echo "[$port] このプロジェクトのコンテナ（${c}）が使用中。そのまま使う"
     else
       echo "[$port] コンテナ $c が使用中 → 止める"
       docker stop "$c" >/dev/null
@@ -65,7 +70,10 @@ done
 # 最後に、空いていないポートがないかを確かめる
 failed=false
 for port in $PORTS; do
-  others=$(publishing_containers "$port" | grep -vx "$($STOP_ALL || echo "$PROJECT_DB_CONTAINER")")
+  others=""
+  for c in $(publishing_containers "$port"); do
+    if $STOP_ALL || ! is_project_container "$c"; then others="$others $c"; fi
+  done
   if [ -n "$(listener_pids "$port")" ] || [ -n "$others" ]; then
     echo "[$port] まだ使われている。手動で止めてください" >&2
     failed=true

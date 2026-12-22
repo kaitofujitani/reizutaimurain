@@ -14,14 +14,14 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 
 | やること | コマンド |
 |---|---|
-| 開発用の DB を起動 | `docker compose up -d --wait`（Docker Desktop が動いていること）。コンテナは `reizutaimurain-db-1`、データはボリューム `reizutaimurain_db-data`（`compose.yaml` の `name` で、同じく `backend/` を持つほかのプロジェクトと名前がぶつからないようにしている） |
+| 開発用の DB を起動 | `docker compose up -d --wait`（Docker Desktop が動いていること）。S3 の代わりの RustFS（9000、コンテナ `reizutaimurain-s3-1`、ボリューム `reizutaimurain_s3-data`）も一緒に起動する。コンテナは `reizutaimurain-db-1`、データはボリューム `reizutaimurain_db-data`（`compose.yaml` の `name` で、同じく `backend/` を持つほかのプロジェクトと名前がぶつからないようにしている） |
 | サーバーを起動（8080） | `./gradlew bootRun`。起動の確認は `curl localhost:8080/api/me` が `401` を返すこと |
 | テスト | `./gradlew test`（Testcontainers が PostgreSQL 18 を Docker で動かす。Docker が必要） |
 | テストとビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
 | 画面を起動（5173） | `frontend/` で `npm run dev`。`/api` は Vite が 8080 に転送する（`vite.config.ts`） |
 | 画面の lint・テスト・ビルド | `frontend/` で `npm run lint`（oxlint）・`npm test`（Vitest）・`npm run build`（CI の `.github/workflows/frontend.yml` と同じ） |
 
-- 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.claude/hooks/guard-ports.sh` が止める
+- 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432・S3 の代わり（RustFS）9000** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.claude/hooks/guard-ports.sh` が止める
 - 開発用サーバーのポートは固定する。使われていても別のポートで起動しない。使っているプロセスを表示してから止め、決まったポートで起動し、止めたものはユーザーに伝える
 
 ## プロトタイプ（mock/）
@@ -49,13 +49,14 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
   - 署名の鍵は環境変数 `JWT_SECRET`。未設定なら起動のたびに作る（開発用）
 - ログイン中のユーザーは `security/LoginUser`（ユーザーの id だけ）。表示名などは必要なときに DB から読む
 - **エラー**は Service が `InvalidInputException`（400）・`ForbiddenException`（403。他人の投稿など）・`NotFoundException`（404。文言はそのまま画面に出る）を投げ、`controller/ApiExceptionHandler` で `{ "error": …, "fields": {…} }` の形にそろえる。ログインしていない（401）・CSRF（403）は `SecurityConfig` が同じ形で返す
+- **画像**は `storage/ImageStorage`（本物は `S3ImageStorage`、AWS SDK）で S3 に保存・削除し、表示用の署名付き URL（1時間）を作る。DB（`post_images`）にはオブジェクトキーだけを持つ。形式はファイルの先頭のバイトで決め（`storage/ImageType`）、5MB 超は 413（`service/UploadedImage`）。`./gradlew bootRun` は RustFS（`compose.yaml`）につなぐ設定を `build.gradle` で渡し、`S3_ENDPOINT` を空にすると AWS の S3 につなぐ。S3 への保存は、トランザクションが取り消されたら消し、投稿の削除ではコミットのあとに消す（`PostService`）。一覧の画像は `IN` でまとめて1回で読む
 - **文字数**は見た目の1文字で数える（`validation/TextLength`、`@GraphemeLength`）。そのため文字数を数える列は `text` にする
-- **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）。期限切れのアクセストークンは `JwtTokenProvider.createAccessToken(userId, 発行日時)` で作り、リフレッシュトークンの期限切れは DB の `expires_at` を書き換えて再現する
+- **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）。画像の保存先は、テストでは S3 につながない `FakeImageStorage`（`TestcontainersConfiguration` で差し替え）。期限切れのアクセストークンは `JwtTokenProvider.createAccessToken(userId, 発行日時)` で作り、リフレッシュトークンの期限切れは DB の `expires_at` を書き換えて再現する
 
 画面（`frontend/src/`）は React・TypeScript・Material UI・React Router で作る（[API設計書](docs/api.md)「1.3」）。
 
 - API は `api/` から呼ぶ。`api/client.ts` の `request()` が、`GET` 以外に CSRF のトークン（Cookie `XSRF-TOKEN` の値）をヘッダー `X-XSRF-TOKEN` で付け、`401` が返ったら再発行（A24）して1回だけ呼び直す。トークンは画面で保存しない
-- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）・S4 投稿詳細（`PostDetailPage`。コメントも）・S5 プロフィール（`ProfilePage`）・S6 プロフィール編集（`ProfileEditPage`。表示名と自己紹介。アイコンの変更はまだ）・S7 フォロー・フォロワー一覧（`FollowListPage`）・S8 ユーザー検索（`SearchPage`）。ユーザーの1行（S7・S8）は `components/UserRow`。投稿の表示は `components/PostCard`（S4 では `detail`）、編集は `components/EditPostDialog`（開いているあいだだけ描画し、開くたびに今の本文から始める）。削除の確認は `components/ConfirmDialog`（ブラウザ標準の `window.confirm` は使わない）
+- 画面は `pages/`（S1〜S8）。今あるのは S1 登録・S2 ログイン・S3 タイムライン（`TimelinePage`）・S4 投稿詳細（`PostDetailPage`。コメントも）・S5 プロフィール（`ProfilePage`）・S6 プロフィール編集（`ProfileEditPage`。表示名と自己紹介。アイコンの変更はまだ）・S7 フォロー・フォロワー一覧（`FollowListPage`）・S8 ユーザー検索（`SearchPage`）。ユーザーの1行（S7・S8）は `components/UserRow`。投稿の表示は `components/PostCard`（S4 では `detail`。画像は `components/PostImages` で、押すと拡大）、投稿フォームは `components/PostForm`（画像は4枚まで・プレビュー・1枚ずつ外せる）、編集は `components/EditPostDialog`（開いているあいだだけ描画し、開くたびに今の本文から始める）。削除の確認は `components/ConfirmDialog`（ブラウザ標準の `window.confirm` は使わない）
 - いいね（`LikeButton`）とフォロー（`FollowButton`）は、押したらサーバーの返事を待たずに表示を変え、失敗したら戻して「通信に失敗しました」を出す。送っているあいだの次のクリックは無視する
 - プロフィールへのリンクは `components/UserLinks`（アイコンと名前）、URL は `paths.ts`
 - タイムラインの一覧は自動で入れ替えない（WebSocket は使わない）。新しい投稿は「最新を読み込む」か「新しい投稿があります」を押したときだけ読み直す。60秒ごと（`NEW_POSTS_CHECK_INTERVAL_MS`）に確かめるのは新しい投稿があるかだけ（[F2 機能定義書](docs/features/f2-timeline.md)「4. 決まりごと」）

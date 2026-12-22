@@ -60,3 +60,16 @@ export const MAX_POST_LENGTH = 280;
 export function isValidPostBody(value: string): boolean {
   return value.trim() !== "" && charCount(value) <= MAX_POST_LENGTH;
 }
+
+/** 1つの投稿に付けられる画像の枚数（docs/features/f4-image.md「4. 入力のルール」） */
+export const MAX_IMAGES = 4;
+/** 画像1枚の大きさの上限（5MB） */
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** 付けられる画像の形式（JPEG・PNG・GIF・WebP） */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+export const IMAGE_MESSAGE = "JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください";
+
+/** 画像を付けられるか。画面ではブラウザが決めた形式と大きさで確かめる（ファイルの中身の形式はサーバーが確かめる） */
+export function validateImage(file: File): string | null {
+  return IMAGE_TYPES.includes(file.type) && file.size <= MAX_IMAGE_BYTES ? null : IMAGE_MESSAGE;
+}

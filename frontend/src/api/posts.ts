@@ -9,10 +9,11 @@ export const postsApi = {
     if (cursor) params.set("cursor", cursor);
     return request<Page<Post>>("GET", `/api/posts?${params}`);
   },
-  /** A6 投稿する。multipart/form-data で送る（画像は F4 で足す） */
-  create: (body: string) => {
+  /** A6 投稿する。multipart/form-data で、本文と画像（0〜4枚、選んだ順）を送る */
+  create: (body: string, images: File[] = []) => {
     const form = new FormData();
     form.append("body", body);
+    for (const image of images) form.append("images", image);
     return request<Post>("POST", "/api/posts", form);
   },
   /** A7 投稿を1件取得する。なければ 404（「この投稿は削除されました」） */

@@ -6,6 +6,7 @@ import com.example.reizutaimurain.dto.UpdatePostRequest;
 import com.example.reizutaimurain.security.LoginUser;
 import com.example.reizutaimurain.service.InvalidInputException;
 import com.example.reizutaimurain.service.PostService;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /** A5 タイムライン・A6 投稿・A7 投稿の取得・A8 編集・A9 削除（docs/api.md）。ログインしていなければ SecurityConfig が 401 を返す */
 @RestController
@@ -40,16 +42,14 @@ public class PostController {
         return postService.timeline(loginUser.getId(), tab, cursor);
     }
 
-    /**
-     * A6：multipart/form-data の body（本文）で投稿する。
-     * 画像（images）は画像の投稿（F4）を作るときに受け取るようにする
-     */
+    /** A6：multipart/form-data の body（本文）と images（画像。0〜4個、選んだ順）で投稿する */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse create(
             @AuthenticationPrincipal LoginUser loginUser,
-            @RequestParam(name = "body", required = false) String body) {
-        return postService.create(loginUser.getId(), body);
+            @RequestParam(name = "body", required = false) String body,
+            @RequestParam(name = "images", required = false) List<MultipartFile> images) {
+        return postService.create(loginUser.getId(), body, images == null ? List.of() : images);
     }
 
     /** A7：投稿を1件返す。なければ 404「この投稿は削除されました」 */

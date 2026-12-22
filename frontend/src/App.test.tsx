@@ -2,7 +2,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { NEW_POSTS_CHECK_INTERVAL_MS } from "./pages/TimelinePage";
 import type { Comment, Me, Page, Post, UserProfile, UserSummary } from "./types";
@@ -40,6 +40,15 @@ function makePost(overrides: Partial<Post> = {}): Post {
   };
 }
 
+/** FormData を項目名と値にする。画像（images）は何枚でも送れるので、いつも配列にする */
+function formFields(form: FormData): Record<string, FormDataEntryValue | FormDataEntryValue[]> {
+  const fields: Record<string, FormDataEntryValue | FormDataEntryValue[]> = {};
+  for (const key of new Set(form.keys())) {
+    fields[key] = key === "images" ? form.getAll(key) : (form.get(key) as FormDataEntryValue);
+  }
+  return fields;
+}
+
 /**
  * 偽のサーバー。
  * - access：アクセストークンが有効か。refresh：リフレッシュトークンが有効か
@@ -63,7 +72,7 @@ function fakeServer(options: { access?: boolean; refresh?: boolean } = {}) {
       // 投稿は multipart/form-data（FormData）、ほかは JSON で送ってくる
       const body =
         init?.body instanceof FormData
-          ? Object.fromEntries(init.body)
+          ? formFields(init.body)
           : init?.body
             ? JSON.parse(String(init.body))
             : undefined;
@@ -1243,5 +1252,154 @@ describe("S8 ユーザー検索", () => {
     expect(await screen.findByRole("heading", { name: "「sato」の検索結果" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "ユーザー名で検索" })).toHaveValue("sato");
     expect(screen.getByRole("list", { name: "検索結果" })).toHaveTextContent("佐藤");
+  });
+});
+
+/** テスト用の PNG（中身は 0 で埋める。形式はブラウザが決めた type で確かめる） */
+const png = (name: string, size = 10) => new File([new Uint8Array(size)], name, { type: "image/png" });
+
+/** 投稿フォームのファイルの欄（「画像」ボタンで開く、見えない欄）に画像を選ぶ */
+async function pick(user: ReturnType<typeof userEvent.setup>, files: File[]) {
+  await user.upload(screen.getByLabelText("画像を選ぶ"), files);
+}
+
+/** 送った画像のファイル名を、送った順に */
+function sentImageNames(calls: Call[]) {
+  const body = calls.find((c) => c.method === "POST" && c.path === "/api/posts")?.body as { images?: File[] };
+  return (body.images ?? []).map((file) => file.name);
+}
+
+describe("画像（F4）", () => {
+  // jsdom にはプレビュー用の URL を作る仕組みがないので、決まった形の URL を返す
+  let objectUrls = 0;
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn<(file: Blob) => string>(() => `blob:preview-${++objectUrls}`);
+    URL.revokeObjectURL = vi.fn<(url: string) => void>();
+  });
+
+  it("T8 画像を4枚選ぶとプレビューが出て「画像」を押せなくなり、投稿すると選んだ順に送って、4枚の画像付きで表示する", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["POST /api/posts"] = (body) => {
+      const b = body as { body: string; images: File[] };
+      const images = b.images.map((_, i) => ({ url: `https://images.example.test/${i + 1}.png`, position: i + 1 }));
+      return json(201, makePost({ author: YAMADA, body: b.body, images, mine: true, createdAt: new Date().toISOString() }));
+    };
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.type(await screen.findByLabelText("投稿の本文"), "4枚の写真");
+    await pick(user, [png("1.png"), png("2.png"), png("3.png"), png("4.png")]);
+
+    const previews = screen.getByRole("list", { name: "選んだ画像" });
+    expect(within(previews).getAllByRole("img").map((img) => img.getAttribute("alt"))).toEqual([
+      "選んだ画像 1",
+      "選んだ画像 2",
+      "選んだ画像 3",
+      "選んだ画像 4",
+    ]);
+    // 5枚目は選べない
+    expect(screen.getByRole("button", { name: "画像" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "投稿" }));
+
+    const article = (await screen.findByText("4枚の写真")).closest("article")!;
+    const shown = within(article).getAllByRole("img", { name: /投稿の画像/ });
+    expect(shown.map((img) => img.getAttribute("alt"))).toEqual([
+      "投稿の画像 1/4",
+      "投稿の画像 2/4",
+      "投稿の画像 3/4",
+      "投稿の画像 4/4",
+    ]);
+    expect(shown[0]).toHaveAttribute("src", "https://images.example.test/1.png");
+    expect(sentImageNames(server.calls)).toEqual(["1.png", "2.png", "3.png", "4.png"]);
+    // 投稿したらフォームは空に戻り、プレビュー用の URL も手放す
+    expect(screen.queryByRole("list", { name: "選んだ画像" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "画像" })).toBeEnabled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(4);
+  });
+
+  it("一度に5枚選んだら4枚だけ付けて、4枚までと知らせる", async () => {
+    fakeServer({ access: true, refresh: true });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await screen.findByLabelText("投稿の本文");
+    await pick(user, ["1", "2", "3", "4", "5"].map((n) => png(`${n}.png`)));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("画像は4枚まで付けられます");
+    expect(within(screen.getByRole("list", { name: "選んだ画像" })).getAllByRole("img")).toHaveLength(4);
+  });
+
+  it("T9 決めた形式以外のファイルや5MBを超える画像は、理由を出して付けない", async () => {
+    fakeServer({ access: true, refresh: true });
+    // ファイルの欄の accept（画像だけ）を無視して、どんなファイルでも選べるようにする
+    const user = userEvent.setup({ applyAccept: false });
+    renderAt("/");
+
+    await screen.findByLabelText("投稿の本文");
+    await pick(user, [new File(["text"], "memo.txt", { type: "text/plain" })]);
+    expect(screen.getByRole("alert")).toHaveTextContent("JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください");
+    expect(screen.queryByRole("list", { name: "選んだ画像" })).not.toBeInTheDocument();
+
+    await pick(user, [png("big.png", 5 * 1024 * 1024 + 1)]);
+    expect(screen.getByRole("alert")).toHaveTextContent("JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください");
+    expect(screen.queryByRole("list", { name: "選んだ画像" })).not.toBeInTheDocument();
+
+    // 5MB ちょうどは付けられる。付けられたらエラーは消える
+    await pick(user, [png("max.png", 5 * 1024 * 1024)]);
+    expect(within(screen.getByRole("list", { name: "選んだ画像" })).getAllByRole("img")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("プレビューから1枚ずつ外せて、外した画像は送らない", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.type(await screen.findByLabelText("投稿の本文"), "2枚だけ");
+    await pick(user, [png("a.png"), png("b.png"), png("c.png")]);
+    await user.click(screen.getByRole("button", { name: "画像 2 を外す" }));
+
+    expect(within(screen.getByRole("list", { name: "選んだ画像" })).getAllByRole("img")).toHaveLength(2);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-" + (objectUrls - 1));
+    await user.click(screen.getByRole("button", { name: "投稿" }));
+    await screen.findByText("2枚だけ");
+    expect(sentImageNames(server.calls)).toEqual(["a.png", "c.png"]);
+  });
+
+  it("サーバーが画像を断ったら理由を出し、本文と画像は残す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override["POST /api/posts"] = () => json(413, { error: "JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください" });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const input = await screen.findByLabelText("投稿の本文");
+    await user.type(input, "断られる");
+    await pick(user, [png("a.png")]);
+    await user.click(screen.getByRole("button", { name: "投稿" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください");
+    expect(input).toHaveValue("断られる");
+    expect(within(screen.getByRole("list", { name: "選んだ画像" })).getAllByRole("img")).toHaveLength(1);
+  });
+
+  it("タイムラインの画像を押すと大きく表示し、「閉じる」で閉じる", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const images = [
+      { url: "https://images.example.test/a.png", position: 1 },
+      { url: "https://images.example.test/b.png", position: 2 },
+    ];
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [makePost({ images })], nextCursor: null });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.click(await screen.findByRole("button", { name: "投稿の画像 2/2を拡大する" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "投稿の画像 2/2" });
+    expect(within(dialog).getByRole("img", { name: "投稿の画像 2/2" })).toHaveAttribute("src", "https://images.example.test/b.png");
+    // 拡大しても、投稿詳細には移らない
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
+    await user.click(within(dialog).getByRole("button", { name: "閉じる" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });

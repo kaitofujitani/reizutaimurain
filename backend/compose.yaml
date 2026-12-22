@@ -1,4 +1,4 @@
-# 開発用の PostgreSQL 18（5432）。起動はスキル /dev-up、または backend で `docker compose up -d --wait`
+# 開発用の PostgreSQL 18（5432）と、S3 の代わりの RustFS（9000）。起動はスキル /dev-up、または backend で `docker compose up -d --wait`
 # データは名前付きボリューム db-data に残る（消すときは docker compose down -v）
 # ここに書くユーザー名・パスワードは、手元の開発用 DB だけで使う値。本番は環境変数で渡す（docs/api.md「1.5 環境変数」）
 # Docker のプロジェクト名。付けないとフォルダ名の backend になり、同じく backend/ に compose.yaml を置く
@@ -22,5 +22,21 @@ services:
       timeout: 5s
       retries: 15
 
+  # 開発中の S3 の代わり（docs/api.md「1.4」）。S3 と同じ使い方ができ、AWS の費用がかからない。
+  # 鍵は手元の開発だけで使う値で、build.gradle の bootRun が同じ値を Spring Boot に渡す。バケットは Spring Boot が起動時に作る
+  # （資料では MinIO を使う予定だったが、MinIO の Docker イメージは Docker Hub から消えて手に入らないため RustFS にした）
+  s3:
+    image: rustfs/rustfs:1.1.0
+    environment:
+      RUSTFS_ACCESS_KEY: reizutaimurain
+      RUSTFS_SECRET_KEY: reizutaimurain
+      # application.properties の app.s3.region（S3_REGION の既定）と同じにする。違うとバケットを作れない
+      RUSTFS_REGION: ap-northeast-1
+    ports:
+      - "9000:9000"
+    volumes:
+      - s3-data:/data
+
 volumes:
   db-data:
+  s3-data:

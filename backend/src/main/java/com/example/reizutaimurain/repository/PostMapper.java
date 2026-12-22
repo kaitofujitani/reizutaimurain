@@ -24,7 +24,7 @@ public interface PostMapper {
     /** 本文を書き換え、編集日時（edited_at）と更新日時を今にする */
     void updateBody(@Param("id") long id, @Param("body") String body);
 
-    /** 1件削除する。コメント・いいねは外部キーの ON DELETE CASCADE で一緒に消える */
+    /** 1件削除する。画像（post_images）・コメント・いいねは外部キーの ON DELETE CASCADE で一緒に消える */
     void delete(long id);
 
     /**
