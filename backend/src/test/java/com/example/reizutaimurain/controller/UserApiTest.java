@@ -237,4 +237,119 @@ class UserApiTest {
             assertThat(json(page2, "$.nextCursor")).isNull();
         }
     }
+
+    /** A17（docs/features/f7-profile.md「3.2」「4. 入力のルール」、要件定義書の T18 のうち表示名・自己紹介） */
+    @Nested
+    class プロフィールの編集 {
+
+        @Test
+        void T18_表示名と自己紹介を変えると_プロフィールと過去の投稿の表示に反映される() throws Exception {
+            long postId = postOk(a, "変える前の投稿");
+
+            MvcResult result = a.patch("/api/me/profile", """
+                    {"displayName": "新しい名前", "bio": "1行目\\n2行目"}
+                    """);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(json(result, "$.username")).isEqualTo(aName);
+            assertThat(json(result, "$.displayName")).isEqualTo("新しい名前");
+            assertThat(json(result, "$.bio")).isEqualTo("1行目\n2行目");
+
+            MvcResult profile = b.get("/api/users/" + aName);
+            assertThat(json(profile, "$.displayName")).isEqualTo("新しい名前");
+            assertThat(json(profile, "$.bio")).isEqualTo("1行目\n2行目");
+            assertThat(json(a.get("/api/me"), "$.displayName")).isEqualTo("新しい名前");
+            assertThat(json(b.get("/api/posts/" + postId), "$.author.displayName")).isEqualTo("新しい名前");
+        }
+
+        @Test
+        void 送った項目だけ変わる() throws Exception {
+            a.patch("/api/me/profile", """
+                    {"bio": "自己紹介"}
+                    """);
+
+            MvcResult result = a.patch("/api/me/profile", """
+                    {"displayName": "名前だけ変える"}
+                    """);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(json(result, "$.displayName")).isEqualTo("名前だけ変える");
+            assertThat(json(result, "$.bio")).isEqualTo("自己紹介");
+        }
+
+        @Test
+        void 前後の空白は除いて保存し_自己紹介を空にすると書いていない状態に戻る() throws Exception {
+            a.patch("/api/me/profile", """
+                    {"bio": "自己紹介"}
+                    """);
+
+            MvcResult result = a.patch("/api/me/profile", """
+                    {"displayName": "  前後に空白  ", "bio": " \\r\\n "}
+                    """);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(json(result, "$.displayName")).isEqualTo("前後に空白");
+            assertThat(json(result, "$.bio")).isNull();
+        }
+
+        @Test
+        void 見た目の1文字で数える_表示名50文字と自己紹介160文字は保存できる() throws Exception {
+            String name = "👨‍👩‍👧".repeat(50);
+            String bio = "あ".repeat(159) + "👍🏽";
+
+            MvcResult result = a.patch("/api/me/profile", """
+                    {"displayName": "%s", "bio": "%s"}
+                    """.formatted(name, bio));
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(json(result, "$.displayName")).isEqualTo(name);
+            assertThat(json(result, "$.bio")).isEqualTo(bio);
+        }
+
+        @Test
+        void 表示名が空白だけ_自己紹介が161文字なら400で_欄ごとの理由を返し_保存しない() throws Exception {
+            MvcResult result = a.patch("/api/me/profile", """
+                    {"displayName": "   ", "bio": "%s"}
+                    """.formatted("あ".repeat(161)));
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+            assertThat(json(result, "$.fields.displayName")).isEqualTo("1〜50文字で入力してください");
+            assertThat(json(result, "$.fields.bio")).isEqualTo("160文字までで入力してください");
+            MvcResult me = a.get("/api/me");
+            assertThat(json(me, "$.displayName")).isEqualTo("表示名 " + aName);
+            assertThat(json(me, "$.bio")).isNull();
+        }
+
+        @Test
+        void 表示名が51文字なら400() throws Exception {
+            MvcResult result = a.patch("/api/me/profile", """
+                    {"displayName": "%s"}
+                    """.formatted("あ".repeat(51)));
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+            assertThat(json(result, "$.fields.displayName")).isEqualTo("1〜50文字で入力してください");
+        }
+
+        @Test
+        void ログインしていなければ401() throws Exception {
+            Browser guest = new Browser(mockMvc);
+            guest.get("/api/me");
+
+            MvcResult result = guest.patch("/api/me/profile", """
+                    {"displayName": "名前"}
+                    """);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(401);
+        }
+
+        @Test
+        void CSRF対策のトークンがなければ403で_変わらない() throws Exception {
+            MvcResult result = a.patchWithoutCsrf("/api/me/profile", """
+                    {"displayName": "名前"}
+                    """);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(403);
+            assertThat(json(a.get("/api/me"), "$.displayName")).isEqualTo("表示名 " + aName);
+        }
+    }
 }

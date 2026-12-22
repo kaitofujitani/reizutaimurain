@@ -27,6 +27,9 @@ public interface UserMapper {
     /** プロフィール（A15）。フォロー数・フォロワー数と、ログイン中のユーザーから見た状態も読む */
     Optional<UserView> findProfile(@Param("id") long id, @Param("currentUserId") long currentUserId);
 
+    /** 表示名・自己紹介を書き換える（A17） */
+    void updateProfile(@Param("id") long id, @Param("displayName") String displayName, @Param("bio") String bio);
+
     /** 1件追加する。採番した id を user に入れる */
     void insert(User user);
 }

@@ -9,6 +9,12 @@ export interface Me {
   bio: string | null;
 }
 
+/** A17 自分の表示名・自己紹介を変えるときに送る内容（変える項目だけ送る） */
+export interface ProfileInput {
+  displayName?: string;
+  bio?: string;
+}
+
 /** A1 ユーザー登録で送る内容 */
 export interface SignupInput {
   username: string;

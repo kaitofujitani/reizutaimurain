@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { FollowListPage } from "./pages/FollowListPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PostDetailPage } from "./pages/PostDetailPage";
+import { ProfileEditPage } from "./pages/ProfileEditPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SignupPage } from "./pages/SignupPage";
 import { TimelinePage } from "./pages/TimelinePage";
@@ -20,6 +21,8 @@ export function App() {
       <Route path="/users/:username" element={<ProfilePage />} />
       <Route path="/users/:username/following" element={<FollowListPage kind="following" />} />
       <Route path="/users/:username/followers" element={<FollowListPage kind="followers" />} />
+      {/* S6 プロフィール編集 */}
+      <Route path="/settings/profile" element={<ProfileEditPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

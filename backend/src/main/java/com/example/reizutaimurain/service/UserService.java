@@ -1,16 +1,21 @@
 package com.example.reizutaimurain.service;
 
+import com.example.reizutaimurain.dto.MeResponse;
 import com.example.reizutaimurain.dto.PageResponse;
 import com.example.reizutaimurain.dto.PostResponse;
+import com.example.reizutaimurain.dto.UpdateProfileRequest;
 import com.example.reizutaimurain.dto.UserProfileResponse;
 import com.example.reizutaimurain.dto.UserSummaryResponse;
+import com.example.reizutaimurain.entity.User;
 import com.example.reizutaimurain.entity.UserView;
 import com.example.reizutaimurain.repository.FollowMapper;
 import com.example.reizutaimurain.repository.UserMapper;
+import com.example.reizutaimurain.validation.TextLength;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/** プロフィール（F7-1）と、フォロー中・フォロワーの一覧（F8-4）。ユーザー名は大文字と小文字を区別しない */
+/** プロフィールの表示（F7-1）・編集（F7-2）と、フォロー中・フォロワーの一覧（F8-4）。ユーザー名は大文字と小文字を区別しない */
 @Service
 public class UserService {
 
@@ -51,6 +56,24 @@ public class UserService {
         List<UserView> page = hasMore ? rows.subList(0, PostService.PAGE_SIZE) : rows;
         String nextCursor = hasMore ? new Cursor(page.getLast().getFollowedAt(), page.getLast().getFollowId()).encode() : null;
         return new PageResponse<>(page.stream().map(UserSummaryResponse::from).toList(), nextCursor);
+    }
+
+    /**
+     * 自分の表示名・自己紹介を変える（A17）。送られなかった項目（null）は変えない。
+     * 前後の空白を除いて保存し、自己紹介が空なら null（書いていない）にする。変えたあとのユーザーを返す
+     */
+    @Transactional
+    public MeResponse updateProfile(long userId, UpdateProfileRequest request) {
+        User user = userMapper.findById(userId).orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
+        if (request.displayName() != null) {
+            user.setDisplayName(request.displayName().strip());
+        }
+        if (request.bio() != null) {
+            String bio = TextLength.normalizeNewlines(request.bio()).strip();
+            user.setBio(TextLength.isBlank(bio) ? null : bio);
+        }
+        userMapper.updateProfile(userId, user.getDisplayName(), user.getBio());
+        return MeResponse.from(user);
     }
 
     /** ユーザー名からユーザーの id を探す。いなければ 404 */

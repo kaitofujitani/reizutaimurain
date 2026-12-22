@@ -1,5 +1,5 @@
-// 入力のルール（docs/features/f1-auth.md・f3-post.md「4. 入力のルール」）。問題がなければ null を返す。
-// サーバーも同じルールで確かめる（backend の SignupRequest）。重複（すでに使われています）はサーバーだけが確かめる
+// 入力のルール（docs/features/f1-auth.md・f3-post.md・f7-profile.md「4. 入力のルール」）。問題がなければ null を返す。
+// サーバーも同じルールで確かめる（backend の SignupRequest・UpdateProfileRequest）。重複（すでに使われています）はサーバーだけが確かめる
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });
 
@@ -29,6 +29,14 @@ export function validatePassword(value: string): string | null {
   if (value.length < 8) return "8文字以上で入力してください";
   if (new TextEncoder().encode(value).length > 72) return "長すぎます（半角72文字まで）";
   return null;
+}
+
+/** 自己紹介の上限（docs/features/f7-profile.md「4. 入力のルール」） */
+export const MAX_BIO_LENGTH = 160;
+
+/** 自己紹介は0〜160文字。改行してよい（サーバーは前後の空白を除いて数えるので、入力どおりに数えれば食い違わない） */
+export function validateBio(value: string): string | null {
+  return charCount(value) <= MAX_BIO_LENGTH ? null : "160文字までで入力してください";
 }
 
 /** 投稿・コメントの本文の上限（docs/features/f3-post.md「4. 入力のルール」） */

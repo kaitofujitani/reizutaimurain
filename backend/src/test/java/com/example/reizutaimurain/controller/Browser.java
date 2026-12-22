@@ -38,6 +38,11 @@ class Browser {
         return send(MockMvcRequestBuilders.request(HttpMethod.PATCH, url).contentType(MediaType.APPLICATION_JSON).content(json), true);
     }
 
+    /** JSON の PATCH を、CSRF 対策のトークンを付けずに送る */
+    MvcResult patchWithoutCsrf(String url, String json) throws Exception {
+        return send(MockMvcRequestBuilders.request(HttpMethod.PATCH, url).contentType(MediaType.APPLICATION_JSON).content(json), false);
+    }
+
     /** 本文なしの PUT（いいね・フォローなど） */
     MvcResult put(String url) throws Exception {
         return send(MockMvcRequestBuilders.request(HttpMethod.PUT, url), true);
