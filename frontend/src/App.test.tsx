@@ -496,6 +496,46 @@ describe("S3 タイムライン", () => {
     expect(screen.getByText("表示中の投稿")).toBeInTheDocument();
   });
 
+  it("いいねしたあとに「最新を読み込む」で読み直したら、サーバーの新しいいいね数を出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const post = makePost({ body: "いいねする投稿", likeCount: 0, likedByMe: false });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [post], nextCursor: null });
+    server.override[`PUT /api/posts/${post.id}/like`] = () => json(200, { likeCount: 1, likedByMe: true });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const article = (await screen.findAllByRole("article"))[0];
+    await user.click(within(article).getByRole("button", { name: "いいね" }));
+    expect(await within(article).findByRole("button", { name: "いいねを取り消す" })).toHaveTextContent("♥ 1");
+
+    // ほかの人もいいねした。読み直すと 2件と出る（押したときの 1件のままにしない）
+    server.override["GET /api/posts?tab=all"] = () =>
+      json(200, { items: [{ ...post, likeCount: 2, likedByMe: true }], nextCursor: null });
+    await user.click(screen.getByRole("button", { name: "最新を読み込む" }));
+    await waitFor(() =>
+      expect(within(screen.getAllByRole("article")[0]).getByRole("button", { name: "いいねを取り消す" })).toHaveTextContent("♥ 2"),
+    );
+  });
+
+  it("いいねしたあとに別の画面で取り消してから「最新を読み込む」で読み直したら、取り消したあとの数を出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const post = makePost({ body: "いいねする投稿", likeCount: 0, likedByMe: false });
+    server.override["GET /api/posts?tab=all"] = () => json(200, { items: [post], nextCursor: null });
+    server.override[`PUT /api/posts/${post.id}/like`] = () => json(200, { likeCount: 1, likedByMe: true });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const article = (await screen.findAllByRole("article"))[0];
+    await user.click(within(article).getByRole("button", { name: "いいね" }));
+    expect(await within(article).findByRole("button", { name: "いいねを取り消す" })).toHaveTextContent("♥ 1");
+
+    // 別の画面で取り消したので、サーバーは最初に読み込んだときと同じ値（0件・いいねなし）を返す
+    await user.click(screen.getByRole("button", { name: "最新を読み込む" }));
+    await waitFor(() =>
+      expect(within(screen.getAllByRole("article")[0]).getByRole("button", { name: "いいね" })).toHaveTextContent("♡ 0"),
+    );
+  });
+
   describe("新着の通知", () => {
     afterEach(() => {
       vi.useRealTimers();
@@ -663,19 +703,32 @@ describe("S4 投稿詳細", () => {
     expect(server.calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
-  it("T12 削除は確かめてから行い、キャンセルなら消さない。OK ならタイムラインへ戻る", async () => {
+  it("T12 削除はアプリの確認画面で確かめてから行い、キャンセル・Esc なら消さない。「削除」ならタイムラインへ戻る", async () => {
     const post = makePost({ author: YAMADA, mine: true });
     const { server, user, article } = await openDetail(post);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    // ブラウザ標準の確認（window.confirm）は使わない
+    const confirm = vi.spyOn(window, "confirm");
 
     await user.click(within(article).getByRole("button", { name: "削除" }));
-    expect(confirm).toHaveBeenLastCalledWith("この投稿を削除しますか？");
+    let dialog = await screen.findByRole("dialog", { name: "この投稿を削除しますか？" });
+    // 開いたときは「キャンセル」を選んだ状態（Enter を続けて押しても消えない）
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "キャンセル" })).toHaveFocus());
+    await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(within(article).getByRole("button", { name: "削除" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(server.calls.some((c) => c.method === "DELETE")).toBe(false);
 
     await user.click(within(article).getByRole("button", { name: "削除" }));
+    dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "削除" }));
     expect(await findTimeline()).toBeInTheDocument();
     expect(screen.getByTestId("url")).toHaveTextContent(/^\/$/);
     expect(server.calls.find((c) => c.method === "DELETE")).toMatchObject({ path: `/api/posts/${post.id}` });
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 
@@ -802,17 +855,19 @@ describe("コメント（F5）", () => {
     const mine = makeComment(post.id, { author: YAMADA, mine: true, body: "消すコメント" });
     const { server, user, article } = await openDetail(post, { items: [mine], nextCursor: null });
     server.override[`DELETE /api/comments/${mine.id}`] = () => noContent();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const list = await screen.findByRole("list", { name: "コメント" });
 
     await user.click(within(list).getByRole("button", { name: "削除" }));
-    expect(confirm).toHaveBeenLastCalledWith("このコメントを削除しますか？");
+    let dialog = await screen.findByRole("dialog", { name: "このコメントを削除しますか？" });
+    await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(server.calls.some((c) => c.method === "DELETE")).toBe(false);
 
     await user.click(within(list).getByRole("button", { name: "削除" }));
+    dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "削除" }));
     await waitFor(() => expect(within(list).queryAllByRole("listitem")).toHaveLength(0));
     expect(within(article).getByText("コメント 0件")).toBeInTheDocument();
-    confirm.mockRestore();
   });
 
   it("「もっと見る」で続きを下に足す。先にコメントしたものが続きに入っていても2回は出さない", async () => {
@@ -890,6 +945,21 @@ describe("S5 プロフィール", () => {
     await user.hover(following);
     expect(following).toHaveTextContent("フォロー解除");
     await user.click(following);
+    expect(await screen.findByRole("button", { name: "フォロー" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "34 フォロワー" })).toBeInTheDocument();
+  });
+
+  it("キーボードで「フォロー中」を選んだときも「フォロー解除」と出し、Enter で解除できる", async () => {
+    const { server, user } = await openProfile(makeProfile({ followedByMe: true, followerCount: 35 }));
+    server.override["DELETE /api/users/sato/follow"] = () => json(200, { followedByMe: false, followerCount: 34 });
+    const following = screen.getByRole("button", { name: "フォロー中" });
+
+    // Tab で「フォロー中」まで進む
+    for (let i = 0; i < 20 && document.activeElement !== following; i++) await user.tab();
+    expect(following).toHaveFocus();
+    expect(following).toHaveTextContent("フォロー解除");
+
+    await user.keyboard("{Enter}");
     expect(await screen.findByRole("button", { name: "フォロー" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "34 フォロワー" })).toBeInTheDocument();
   });

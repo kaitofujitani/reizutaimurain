@@ -24,6 +24,8 @@ interface Loaded {
   tab: TimelineTab;
   posts: Post[];
   nextCursor: string | null;
+  /** 「最新を読み込む」で読み直した回数。投稿の key に入れ、読み直したら押したときの表示（いいねなど）を捨てる */
+  reloads: number;
 }
 
 export function TimelinePage() {
@@ -75,7 +77,7 @@ export function TimelinePage() {
       (page) => {
         if (!active) return;
         setError(null);
-        setLoaded({ tab, posts: page.items, nextCursor: page.nextCursor });
+        setLoaded({ tab, posts: page.items, nextCursor: page.nextCursor, reloads: 0 });
       },
       (e: unknown) => active && handleError(e),
     );
@@ -110,7 +112,7 @@ export function TimelinePage() {
     try {
       const page = await postsApi.timeline(tab, nextCursor);
       setLoaded((prev) =>
-        prev?.tab === tab ? { tab, posts: [...prev.posts, ...page.items], nextCursor: page.nextCursor } : prev,
+        prev?.tab === tab ? { ...prev, posts: [...prev.posts, ...page.items], nextCursor: page.nextCursor } : prev,
       );
     } catch (e) {
       handleError(e);
@@ -127,7 +129,9 @@ export function TimelinePage() {
       const page = await postsApi.timeline(tab);
       setError(null);
       // 読み込みのあいだにタブを切り替えていたら、前のタブの結果は使わない
-      setLoaded((prev) => (prev?.tab === tab ? { tab, posts: page.items, nextCursor: page.nextCursor } : prev));
+      setLoaded((prev) =>
+        prev?.tab === tab ? { tab, posts: page.items, nextCursor: page.nextCursor, reloads: prev.reloads + 1 } : prev,
+      );
     } catch (e) {
       handleError(e);
     } finally {
@@ -189,7 +193,7 @@ export function TimelinePage() {
           </Box>
         )}
         {posts?.length === 0 && <EmptyTimeline tab={tab} />}
-        {posts?.map((post) => <PostCard key={post.id} post={post} />)}
+        {posts?.map((post) => <PostCard key={`${current?.reloads}:${post.id}`} post={post} />)}
         {nextCursor && (
           <Box sx={{ display: "grid", placeItems: "center", p: 2 }}>
             <Button variant="outlined" onClick={loadMore} disabled={loadingMore || refreshing}>

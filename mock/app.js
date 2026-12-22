@@ -290,6 +290,9 @@ function followButton(target, me, onChange) {
   };
   button.addEventListener('mouseenter', () => { hovering = true; update(); });
   button.addEventListener('mouseleave', () => { hovering = false; update(); });
+  // キーボードで選んだときも「フォロー解除」と出す（マウスで押したあとのフォーカスでは変えない）
+  button.addEventListener('focus', () => { if (button.matches(':focus-visible')) { hovering = true; update(); } });
+  button.addEventListener('blur', () => { hovering = false; update(); });
   button.addEventListener('click', (event) => {
     event.stopPropagation();
     if (isFollowing(me.id, target.id)) {
