@@ -1040,6 +1040,9 @@ async function openEdit() {
   return { server, user };
 }
 
+/** S6 に出ているアイコンの画像の src（未設定で頭文字のときは null） */
+const avatarSrc = () => screen.getByRole("main").querySelector("img")?.getAttribute("src") ?? null;
+
 describe("S6 プロフィール編集", () => {
   it("T18 自分のプロフィールの「編集」から開き、表示名・自己紹介を変えて保存すると、プロフィールに戻って新しい値が出る", async () => {
     const { server, user } = await openProfile(makeProfile({ username: "yamada", displayName: "山田 太郎", bio: null, me: true }));
@@ -1102,6 +1105,64 @@ describe("S6 プロフィール編集", () => {
     expect(await screen.findByText("1〜50文字で入力してください")).toBeInTheDocument();
     expect(screen.getByTestId("url")).toHaveTextContent("/settings/profile");
     expect(screen.getByRole("button", { name: "保存" })).toBeEnabled();
+  });
+
+  describe("アイコンの変更", () => {
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn<(file: Blob) => string>(() => "blob:avatar-preview");
+      URL.revokeObjectURL = vi.fn<(url: string) => void>();
+    });
+
+    it("「画像を変更」で選ぶとプレビューが出て、「保存」でアイコン（A18）を送ってから表示名・自己紹介（A17）を送り、プロフィールに戻る", async () => {
+      const { server, user } = await openEdit();
+      server.override["PUT /api/me/avatar"] = () => json(200, { ...YAMADA, avatarUrl: "https://images.example.test/avatar.png" });
+      server.override["PATCH /api/me/profile"] = () => json(200, { ...YAMADA, avatarUrl: "https://images.example.test/avatar.png" });
+      expect(avatarSrc()).toBeNull();
+
+      expect(screen.getByRole("button", { name: "画像を変更" })).toBeInTheDocument();
+      await user.upload(screen.getByLabelText("アイコンの画像を選ぶ"), png("me.png"));
+      expect(avatarSrc()).toBe("blob:avatar-preview");
+
+      await user.click(screen.getByRole("button", { name: "保存" }));
+
+      await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/users/yamada"));
+      const sent = server.calls.filter((c) => c.method === "PUT" || c.method === "PATCH");
+      expect(sent.map((c) => `${c.method} ${c.path}`)).toEqual(["PUT /api/me/avatar", "PATCH /api/me/profile"]);
+      expect((sent[0].body as { image: File }).image.name).toBe("me.png");
+      expect(sent[0].xsrf).toBeTruthy();
+      // 画面を離れたら、プレビュー用の URL を手放す
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:avatar-preview");
+    });
+
+    it("決めた形式以外や5MBを超える画像は、理由を出して付けず、保存してもアイコンは送らない", async () => {
+      const { server, user } = await openEdit();
+      server.override["PATCH /api/me/profile"] = () => json(200, YAMADA);
+      const upload = userEvent.setup({ applyAccept: false });
+
+      await upload.upload(screen.getByLabelText("アイコンの画像を選ぶ"), new File(["text"], "memo.txt", { type: "text/plain" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください");
+      await upload.upload(screen.getByLabelText("アイコンの画像を選ぶ"), png("big.png", 5 * 1024 * 1024 + 1));
+      expect(screen.getByRole("alert")).toHaveTextContent("JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください");
+      expect(avatarSrc()).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "保存" }));
+      await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/users/yamada"));
+      expect(server.calls.some((c) => c.path === "/api/me/avatar")).toBe(false);
+    });
+
+    it("サーバーが画像を断ったら理由を出し、表示名・自己紹介も送らずに画面に残る", async () => {
+      const { server, user } = await openEdit();
+      server.override["PUT /api/me/avatar"] = () => json(400, { error: "JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください" });
+
+      await user.upload(screen.getByLabelText("アイコンの画像を選ぶ"), png("fake.png"));
+      await user.click(screen.getByRole("button", { name: "保存" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください");
+      expect(screen.getByTestId("url")).toHaveTextContent("/settings/profile");
+      expect(server.calls.some((c) => c.method === "PATCH")).toBe(false);
+      expect(avatarSrc()).toBe("blob:avatar-preview");
+      expect(screen.getByRole("button", { name: "保存" })).toBeEnabled();
+    });
   });
 
   it("ログインしていなければ、ログイン画面へ移る", async () => {

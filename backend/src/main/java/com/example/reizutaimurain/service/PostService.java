@@ -13,19 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 /** 投稿（F3：作成・詳細・編集・削除。F4：画像）とタイムライン（F2） */
 @Service
 public class PostService {
-
-    private static final Logger log = LoggerFactory.getLogger(PostService.class);
 
     /** 本文の上限（docs/features/f3-post.md「4. 入力のルール」） */
     static final int MAX_BODY_LENGTH = 280;
@@ -42,11 +36,13 @@ public class PostService {
     private final PostMapper postMapper;
     private final PostImageMapper postImageMapper;
     private final ImageStorage imageStorage;
+    private final ImageCleanup imageCleanup;
 
-    public PostService(PostMapper postMapper, PostImageMapper postImageMapper, ImageStorage imageStorage) {
+    public PostService(PostMapper postMapper, PostImageMapper postImageMapper, ImageStorage imageStorage, ImageCleanup imageCleanup) {
         this.postMapper = postMapper;
         this.postImageMapper = postImageMapper;
         this.imageStorage = imageStorage;
+        this.imageCleanup = imageCleanup;
     }
 
     /**
@@ -69,7 +65,7 @@ public class PostService {
 
         if (!images.isEmpty()) {
             List<String> keys = new ArrayList<>();
-            deleteImagesUnlessCommitted(keys);
+            imageCleanup.deleteIfRolledBack(keys);
             for (int i = 0; i < images.size(); i++) {
                 UploadedImage image = images.get(i);
                 String key = "posts/%d/%d.%s".formatted(post.getId(), i + 1, image.type().extension());
@@ -82,26 +78,6 @@ public class PostService {
         return view(post.getId(), userId);
     }
 
-    /** トランザクションが取り消されたら（例外・コミットの失敗）、S3 に保存した画像を消す */
-    private void deleteImagesUnlessCommitted(List<String> keys) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    deleteImagesQuietly(keys);
-                }
-            }
-        });
-    }
-
-    /** S3 の画像を消す。失敗してもログに残すだけにする（docs/api.md「A9」） */
-    private void deleteImagesQuietly(List<String> keys) {
-        try {
-            imageStorage.delete(keys);
-        } catch (RuntimeException e) {
-            log.warn("cannot delete images {}", keys, e);
-        }
-    }
 
     /** 投稿を1件読む（A7）。なければ 404「この投稿は削除されました」 */
     public PostResponse get(long userId, long postId) {
@@ -131,14 +107,7 @@ public class PostService {
         findOwnPost(userId, postId);
         List<String> keys = postImageMapper.findKeys(postId);
         postMapper.delete(postId);
-        if (!keys.isEmpty()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    deleteImagesQuietly(keys);
-                }
-            });
-        }
+        imageCleanup.deleteAfterCommit(keys);
     }
 
     /** ログイン中のユーザーの投稿を読む。なければ 404、他人の投稿なら 403 */
@@ -156,7 +125,7 @@ public class PostService {
     }
 
     /**
-     * 投稿に画像を付けて返す形にする。画像は全部の投稿の分を1回の SQL で読み（N+1 にしない）、
+     * 投稿に画像と投稿者のアイコンを付けて返す形にする。画像は全部の投稿の分を1回の SQL で読み（N+1 にしない）、
      * 表示用には署名付き URL を作る（docs/database.md「一覧で1件ごとに SQL を呼ばない」）
      */
     private List<PostResponse> responses(List<PostView> posts) {
@@ -171,7 +140,10 @@ public class PostService {
                         Collectors.mapping(
                                 image -> new PostResponse.Image(imageStorage.url(image.getImageUrl()), image.getPosition()),
                                 Collectors.toList())));
-        return posts.stream().map(post -> PostResponse.from(post, images.getOrDefault(post.getId(), List.of()))).toList();
+        return posts.stream()
+                .map(post -> PostResponse.from(
+                        post, images.getOrDefault(post.getId(), List.of()), imageStorage.urlOrNull(post.getAuthorAvatarUrl())))
+                .toList();
     }
 
     /**

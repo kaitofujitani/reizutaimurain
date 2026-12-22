@@ -16,4 +16,9 @@ public interface ImageStorage {
 
     /** 画面に返す、期限付きの署名付き URL を作る（S3 には通信しない） */
     String url(String key);
+
+    /** key が null（アイコンが未設定など）なら null、それ以外は署名付き URL */
+    default String urlOrNull(String key) {
+        return key == null ? null : url(key);
+    }
 }

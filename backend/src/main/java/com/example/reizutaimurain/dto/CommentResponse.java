@@ -12,12 +12,12 @@ public record CommentResponse(
         boolean mine,
         Instant createdAt) {
 
-    public static CommentResponse from(CommentView comment) {
-        // avatarUrl：アイコンの変更（F7）を作るときに、S3 の署名付き URL を返すようにする。それまでは null
+    /** avatarUrl は投稿者のアイコンの署名付き URL（未設定なら null） */
+    public static CommentResponse from(CommentView comment, String avatarUrl) {
         return new CommentResponse(
                 comment.getId(),
                 comment.getPostId(),
-                new PostResponse.Author(comment.getAuthorUsername(), comment.getAuthorDisplayName(), null),
+                new PostResponse.Author(comment.getAuthorUsername(), comment.getAuthorDisplayName(), avatarUrl),
                 comment.getBody(),
                 comment.isMine(),
                 comment.getCreatedAt().toInstant());
