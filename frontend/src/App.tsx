@@ -5,6 +5,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { PostDetailPage } from "./pages/PostDetailPage";
 import { ProfileEditPage } from "./pages/ProfileEditPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { SearchPage } from "./pages/SearchPage";
 import { SignupPage } from "./pages/SignupPage";
 import { TimelinePage } from "./pages/TimelinePage";
 
@@ -23,6 +24,8 @@ export function App() {
       <Route path="/users/:username/followers" element={<FollowListPage kind="followers" />} />
       {/* S6 プロフィール編集 */}
       <Route path="/settings/profile" element={<ProfileEditPage />} />
+      {/* S8 ユーザー検索（キーワードは /search?q=…） */}
+      <Route path="/search" element={<SearchPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

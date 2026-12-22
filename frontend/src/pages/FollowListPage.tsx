@@ -7,8 +7,7 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { usersApi, type FollowListKind } from "../api/users";
 import { AppHeader } from "../components/AppHeader";
-import { FollowButton } from "../components/FollowButton";
-import { AvatarLink, NameLink } from "../components/UserLinks";
+import { UserRow } from "../components/UserRow";
 import { profilePath } from "../paths";
 import type { UserProfile, UserSummary } from "../types";
 
@@ -142,25 +141,5 @@ export function FollowListPage({ kind }: { kind: FollowListKind }) {
         )}
       </Container>
     </>
-  );
-}
-
-/** 一覧の1行。アイコンと名前を押すとその人のプロフィール（S5）へ。自己紹介は1行目だけ出す */
-function UserRow({ user }: { user: UserSummary }) {
-  return (
-    <Box component="li" sx={{ display: "flex", gap: 1.5, p: 2, borderBottom: 1, borderColor: "divider", alignItems: "flex-start" }}>
-      <AvatarLink user={user} />
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography component="div" variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-          <NameLink user={user} />
-        </Typography>
-        {user.bio && (
-          <Typography variant="body2" noWrap>
-            {user.bio.split("\n")[0]}
-          </Typography>
-        )}
-      </Box>
-      {!user.me && <FollowButton username={user.username} followedByMe={user.followedByMe} />}
-    </Box>
   );
 }

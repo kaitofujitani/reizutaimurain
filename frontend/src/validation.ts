@@ -1,4 +1,4 @@
-// 入力のルール（docs/features/f1-auth.md・f3-post.md・f7-profile.md「4. 入力のルール」）。問題がなければ null を返す。
+// 入力のルール（docs/features/f1-auth.md・f3-post.md・f7-profile.md「4. 入力のルール」、f9-user-search.md「4. 検索のルール」）。問題がなければ null を返す。
 // サーバーも同じルールで確かめる（backend の SignupRequest・UpdateProfileRequest）。重複（すでに使われています）はサーバーだけが確かめる
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });
@@ -29,6 +29,20 @@ export function validatePassword(value: string): string | null {
   if (value.length < 8) return "8文字以上で入力してください";
   if (new TextEncoder().encode(value).length > 72) return "長すぎます（半角72文字まで）";
   return null;
+}
+
+/** 検索のキーワードの上限（ユーザー名の最大の長さ。docs/features/f9-user-search.md「4. 検索のルール」） */
+export const MAX_SEARCH_LENGTH = 15;
+
+/** 検索のキーワード。前後の空白と先頭の @ を除く */
+export function searchKeyword(value: string): string {
+  return value.trim().replace(/^@/, "");
+}
+
+/** キーワード（searchKeyword のあと）が1〜15文字か */
+export function validateSearchKeyword(keyword: string): string | null {
+  const count = charCount(keyword);
+  return count >= 1 && count <= MAX_SEARCH_LENGTH ? null : "@ を除いて1〜15文字で入力してください";
 }
 
 /** 自己紹介の上限（docs/features/f7-profile.md「4. 入力のルール」） */

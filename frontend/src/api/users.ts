@@ -1,5 +1,5 @@
-// ユーザー・フォローの API（docs/api.md の A15〜A17・A19〜A22）。ユーザー名は大文字と小文字を区別しない
-import type { Me, Page, Post, ProfileInput, UserProfile, UserSummary } from "../types";
+// ユーザー・フォローの API（docs/api.md の A15〜A17・A19〜A23）。ユーザー名は大文字と小文字を区別しない
+import type { Me, Page, Post, ProfileInput, SearchPage, UserProfile, UserSummary } from "../types";
 import { request } from "./client";
 
 /** A19・A20 の返す内容：変えたあとの状態と、相手のフォロワー数 */
@@ -30,4 +30,7 @@ export const usersApi = {
   /** A21・A22 フォロー中・フォロワーの一覧（新しくフォローした順に20件） */
   follows: (username: string, kind: FollowListKind, cursor?: string | null) =>
     request<Page<UserSummary>>("GET", withCursor(`${userPath(username)}/${kind}`, cursor)),
+  /** A23 ユーザー検索（ユーザー名の部分一致。20件ずつ、続きは page） */
+  search: (q: string, page = 1) =>
+    request<SearchPage>("GET", `/api/users?${new URLSearchParams(page > 1 ? { q, page: String(page) } : { q })}`),
 };

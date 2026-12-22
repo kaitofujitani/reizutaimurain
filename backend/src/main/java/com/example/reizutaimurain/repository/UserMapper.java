@@ -2,6 +2,7 @@ package com.example.reizutaimurain.repository;
 
 import com.example.reizutaimurain.entity.User;
 import com.example.reizutaimurain.entity.UserView;
+import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -26,6 +27,17 @@ public interface UserMapper {
 
     /** プロフィール（A15）。フォロー数・フォロワー数と、ログイン中のユーザーから見た状態も読む */
     Optional<UserView> findProfile(@Param("id") long id, @Param("currentUserId") long currentUserId);
+
+    /**
+     * ユーザー名にキーワードを含むユーザー（A23）。keyword は並び順（完全一致を先頭）に、
+     * escapedKeyword（% _ \ をエスケープしたもの）は部分一致に使う
+     */
+    List<UserView> search(
+            @Param("keyword") String keyword,
+            @Param("escapedKeyword") String escapedKeyword,
+            @Param("currentUserId") long currentUserId,
+            @Param("limit") int limit,
+            @Param("offset") long offset);
 
     /** 表示名・自己紹介を書き換える（A17） */
     void updateProfile(@Param("id") long id, @Param("displayName") String displayName, @Param("bio") String bio);

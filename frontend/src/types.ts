@@ -84,6 +84,12 @@ export interface Page<T> {
   nextCursor: string | null;
 }
 
+/** A23 ユーザー検索の結果。20件ずつで、nextPage が null なら続きはない */
+export interface SearchPage {
+  items: UserSummary[];
+  nextPage: number | null;
+}
+
 /** タイムラインのタブ（「すべて」「フォロー中」） */
 export type TimelineTab = "all" | "following";
 

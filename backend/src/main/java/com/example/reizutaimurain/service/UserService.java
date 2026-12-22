@@ -3,6 +3,7 @@ package com.example.reizutaimurain.service;
 import com.example.reizutaimurain.dto.MeResponse;
 import com.example.reizutaimurain.dto.PageResponse;
 import com.example.reizutaimurain.dto.PostResponse;
+import com.example.reizutaimurain.dto.SearchPageResponse;
 import com.example.reizutaimurain.dto.UpdateProfileRequest;
 import com.example.reizutaimurain.dto.UserProfileResponse;
 import com.example.reizutaimurain.dto.UserSummaryResponse;
@@ -15,12 +16,18 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** プロフィールの表示（F7-1）・編集（F7-2）と、フォロー中・フォロワーの一覧（F8-4）。ユーザー名は大文字と小文字を区別しない */
+/** プロフィールの表示（F7-1）・編集（F7-2）、フォロー中・フォロワーの一覧（F8-4）と、ユーザー検索（F9）。ユーザー名は大文字と小文字を区別しない */
 @Service
 public class UserService {
 
     /** ユーザーがいないとき（docs/api.md「A15」） */
     static final String NOT_FOUND_MESSAGE = "このユーザーは見つかりませんでした";
+
+    /** 検索のキーワードの上限（ユーザー名の最大の長さ） */
+    static final int MAX_SEARCH_LENGTH = 15;
+
+    /** キーワードが空・長すぎるとき */
+    static final String SEARCH_LENGTH_MESSAGE = "@ を除いて1〜15文字で入力してください";
 
     private final UserMapper userMapper;
     private final FollowMapper followMapper;
@@ -56,6 +63,34 @@ public class UserService {
         List<UserView> page = hasMore ? rows.subList(0, PostService.PAGE_SIZE) : rows;
         String nextCursor = hasMore ? new Cursor(page.getLast().getFollowedAt(), page.getLast().getFollowId()).encode() : null;
         return new PageResponse<>(page.stream().map(UserSummaryResponse::from).toList(), nextCursor);
+    }
+
+    /**
+     * ユーザー検索（A23）。前後の空白と先頭の @ を除いたキーワードがユーザー名に含まれる人を、20件ずつ返す。
+     * キーワードが空・15文字を超える、page が1未満なら 400（docs/features/f9-user-search.md「4. 検索のルール」）
+     */
+    public SearchPageResponse search(long userId, String q, int page) {
+        String keyword = q == null ? "" : q.strip();
+        if (keyword.startsWith("@")) {
+            keyword = keyword.substring(1);
+        }
+        int length = TextLength.graphemes(keyword);
+        if (length < 1 || length > MAX_SEARCH_LENGTH) {
+            throw new InvalidInputException(SEARCH_LENGTH_MESSAGE);
+        }
+        if (page < 1) {
+            throw new InvalidInputException("送られた内容が正しくありません");
+        }
+        List<UserView> rows = userMapper.search(
+                keyword, escapeLike(keyword), userId, PostService.PAGE_SIZE + 1, (long) (page - 1) * PostService.PAGE_SIZE);
+        boolean hasMore = rows.size() > PostService.PAGE_SIZE;
+        List<UserView> items = hasMore ? rows.subList(0, PostService.PAGE_SIZE) : rows;
+        return new SearchPageResponse(items.stream().map(UserSummaryResponse::from).toList(), hasMore ? page + 1 : null);
+    }
+
+    /** LIKE の特別な文字（% _ と、エスケープに使う \）を、ただの文字として探すようにする */
+    static String escapeLike(String keyword) {
+        return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**

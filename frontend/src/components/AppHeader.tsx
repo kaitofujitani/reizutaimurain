@@ -1,5 +1,5 @@
 // ログインが必要な画面（S3〜S8）の共通のヘッダー（docs/screens.md「共通：ヘッダー」）。
-// 自分のアイコンを押すと自分のプロフィール（S5）へ移る。ユーザー検索（🔍・S8）は、その画面を作るときに足す
+// 🔍 を押すとユーザー検索（S8）、自分のアイコンを押すと自分のプロフィール（S5）へ移る
 import { AppBar, Button, IconButton, Link, Toolbar } from "@mui/material";
 import { useEffect, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router";
@@ -38,6 +38,9 @@ export function AppHeader() {
         >
           {APP_NAME}
         </Link>
+        <IconButton component={RouterLink} to="/search" aria-label="ユーザー検索" title="ユーザー検索" sx={{ mr: 1 }}>
+          <span aria-hidden>🔍</span>
+        </IconButton>
         {me && (
           <IconButton component={RouterLink} to={profilePath(me.username)} aria-label="自分のプロフィール" sx={{ mr: 1 }}>
             <UserAvatar displayName={me.displayName} avatarUrl={me.avatarUrl} />

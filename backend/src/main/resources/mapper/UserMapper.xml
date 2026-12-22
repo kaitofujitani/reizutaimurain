@@ -44,6 +44,22 @@
     WHERE u.id = #{id}
   </select>
 
+  <!--
+    A23 ユーザー検索（docs/features/f9-user-search.md「4. 検索のルール」、docs/database.md「ユーザー検索」）。
+    ユーザー名の部分一致で、大文字と小文字は区別しない。keyword は % _ \ をエスケープ済みで受け取る（ESCAPE '\'）。
+    完全に一致する人を先頭に、残りはユーザー名の順。フォローしているかも同じ SQL で取る（行ごとに SQL を呼ばない）。
+    並び順が日時ではないので、続きは page 番号（OFFSET）で読む（docs/api.md「A23」）
+  -->
+  <select id="search" resultType="com.example.reizutaimurain.entity.UserView">
+    SELECT u.id, u.username, u.display_name, u.avatar_url, u.bio,
+           EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = #{currentUserId} AND f.followee_id = u.id) AS followed_by_me,
+           u.id = #{currentUserId} AS me
+    FROM users u
+    WHERE u.username ILIKE '%' || #{escapedKeyword} || '%' ESCAPE '\'
+    ORDER BY (lower(u.username) = lower(#{keyword})) DESC, lower(u.username), u.id
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
   <!-- A17 表示名・自己紹介を変える。両方とも今の値（変えない項目も）を渡す -->
   <update id="updateProfile">
     UPDATE users
