@@ -1139,3 +1139,109 @@ describe("S7 フォロー・フォロワー一覧", () => {
     expect(screen.getByTestId("url")).toHaveTextContent("/users/sato/followers");
   });
 });
+
+/** A23 を呼んだときの「METHOD /path」（偽のサーバーの override のキー） */
+const searchPath = (q: string, page?: number) =>
+  `GET /api/users?${new URLSearchParams(page ? { q, page: String(page) } : { q })}`;
+
+describe("S8 ユーザー検索", () => {
+  it("T14 ヘッダーの 🔍 から開き、ユーザー名の一部で探すと結果が出る。URL にキーワードが入り、自分の行にはフォローボタンを出さない", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    // 先頭の @ は除いて頼む
+    server.override[searchPath("yama")] = () =>
+      json(200, {
+        items: [
+          summary({ username: "yamada", displayName: "山田 太郎", me: true }),
+          summary({ username: "koyama", displayName: "小山", bio: "1行目\n2行目" }),
+        ],
+        nextPage: null,
+      });
+    server.override["PUT /api/users/koyama/follow"] = () => json(200, { followedByMe: true, followerCount: 1 });
+    const user = userEvent.setup();
+    renderAt("/");
+    await findTimeline();
+
+    await user.click(screen.getByRole("link", { name: "ユーザー検索" }));
+    expect(await screen.findByRole("heading", { name: "ユーザー検索" })).toBeInTheDocument();
+    expect(screen.getByText("ユーザー名（@ のあとの部分）の一部を入力して検索します")).toBeInTheDocument();
+
+    // 入力のたびには探さない
+    await user.type(screen.getByRole("searchbox", { name: "ユーザー名で検索" }), "@yama");
+    expect(server.calls.some((c) => c.path.startsWith("/api/users?"))).toBe(false);
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("heading", { name: "「yama」の検索結果" })).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/search?q=%40yama");
+    const rows = within(await screen.findByRole("list", { name: "検索結果" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).queryByRole("button")).not.toBeInTheDocument();
+    // 自己紹介は1行目だけ
+    expect(rows[1]).toHaveTextContent("1行目");
+    expect(rows[1]).not.toHaveTextContent("2行目");
+
+    // 結果からそのままフォローできる（F9-2）
+    await user.click(within(rows[1]).getByRole("button", { name: "フォロー" }));
+    expect(await within(rows[1]).findByRole("button", { name: "フォロー中" })).toBeInTheDocument();
+  });
+
+  it("見つからないときは「『キーワード』に一致するユーザーは見つかりませんでした」と出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override[searchPath("nobody")] = () => json(200, { items: [], nextPage: null });
+    renderAt("/search?q=nobody");
+
+    expect(await screen.findByText("「nobody」に一致するユーザーは見つかりませんでした")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "ユーザー名で検索" })).toHaveValue("nobody");
+  });
+
+  it("キーワードが @ だけ・16文字のときは、サーバーに頼まずにエラーを出す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const user = userEvent.setup();
+    renderAt("/search");
+    await screen.findByRole("heading", { name: "ユーザー検索" });
+
+    await user.type(screen.getByRole("searchbox", { name: "ユーザー名で検索" }), "@{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("@ を除いて1〜15文字で入力してください");
+
+    await user.clear(screen.getByRole("searchbox", { name: "ユーザー名で検索" }));
+    await user.type(screen.getByRole("searchbox", { name: "ユーザー名で検索" }), `${"a".repeat(16)}{Enter}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent("@ を除いて1〜15文字で入力してください");
+    expect(server.calls.some((c) => c.path.startsWith("/api/users?"))).toBe(false);
+  });
+
+  it("20件より多いときは「もっと見る」で続きを読む", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const page1 = Array.from({ length: 20 }, (_, i) => summary({ username: `user${i}`, displayName: `ユーザー${i}` }));
+    server.override[searchPath("user")] = () => json(200, { items: page1, nextPage: 2 });
+    server.override[searchPath("user", 2)] = () =>
+      json(200, { items: [summary({ username: "user20", displayName: "ユーザー20" })], nextPage: null });
+    const user = userEvent.setup();
+    renderAt("/search?q=user");
+
+    const list = await screen.findByRole("list", { name: "検索結果" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(20);
+    await user.click(screen.getByRole("button", { name: "もっと見る" }));
+
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(21));
+    expect(screen.queryByRole("button", { name: "もっと見る" })).not.toBeInTheDocument();
+  });
+
+  it("続けて探したあと「←」で戻ると、前のキーワードと結果に戻る", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    server.override[searchPath("sato")] = () => json(200, { items: [summary({ username: "sato", displayName: "佐藤" })], nextPage: null });
+    server.override[searchPath("suzuki")] = () =>
+      json(200, { items: [summary({ username: "suzuki", displayName: "鈴木" })], nextPage: null });
+    const user = userEvent.setup();
+    renderAt("/search?q=sato");
+    await screen.findByRole("heading", { name: "「sato」の検索結果" });
+
+    const box = screen.getByRole("searchbox", { name: "ユーザー名で検索" });
+    await user.clear(box);
+    await user.type(box, "suzuki{Enter}");
+    expect(await screen.findByRole("heading", { name: "「suzuki」の検索結果" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "戻る" }));
+    expect(await screen.findByRole("heading", { name: "「sato」の検索結果" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "ユーザー名で検索" })).toHaveValue("sato");
+    expect(screen.getByRole("list", { name: "検索結果" })).toHaveTextContent("佐藤");
+  });
+});

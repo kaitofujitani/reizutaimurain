@@ -238,6 +238,102 @@ class UserApiTest {
         }
     }
 
+    /** A23（docs/features/f9-user-search.md「4. 検索のルール」、要件定義書の T14） */
+    @Nested
+    class ユーザー検索 {
+
+        /** ほかのテストのユーザーと重ならないキーワード */
+        String key;
+
+        @BeforeEach
+        void setKey() {
+            key = "kw" + SEQ.incrementAndGet() + "q";
+        }
+
+        @Test
+        void T14_ユーザー名の一部で探せる_大文字小文字と先頭の_at_は区別せず_完全一致が先頭で残りはユーザー名の順() throws Exception {
+            signup("zz_" + key);
+            signup("A_" + key + "x");
+            signup(key);
+            signup("m" + key);
+            a.put("/api/users/m" + key + "/follow");
+
+            MvcResult result = a.get("/api/users?q=" + "@" + key.toUpperCase());
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(usernames(result)).containsExactly(key, "A_" + key + "x", "m" + key, "zz_" + key);
+            assertThat(json(result, "$.items[2].followedByMe")).isEqualTo(true);
+            assertThat(json(result, "$.items[0].followedByMe")).isEqualTo(false);
+            assertThat(json(result, "$.nextPage")).isNull();
+        }
+
+        @Test
+        void 自分も結果に出て_me_が_true() throws Exception {
+            MvcResult result = a.get("/api/users?q=" + aName);
+
+            assertThat(usernames(result)).containsExactly(aName);
+            assertThat(json(result, "$.items[0].me")).isEqualTo(true);
+        }
+
+        @Test
+        void 表示名では探さない() throws Exception {
+            MvcResult result = a.get("/api/users?q=" + "表示名");
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            assertThat(usernames(result)).isEmpty();
+        }
+
+        @Test
+        void パーセントとアンダースコアはただの文字として探す() throws Exception {
+            signup("x_" + key);
+            signup("xa" + key);
+
+            assertThat(usernames(a.get("/api/users?q=x_" + key))).containsExactly("x_" + key);
+            assertThat(usernames(a.get("/api/users?q=%"))).isEmpty();
+        }
+
+        @Test
+        void 二十件ずつ返し_続きは_page_で読む() throws Exception {
+            List<String> names = new ArrayList<>();
+            for (int i = 10; i < 31; i++) {
+                names.add(key + i);
+                signup(key + i);
+            }
+
+            MvcResult page1 = a.get("/api/users?q=" + key);
+            assertThat(usernames(page1)).containsExactlyElementsOf(names.subList(0, 20));
+            assertThat(json(page1, "$.nextPage")).isEqualTo(2);
+
+            MvcResult page2 = a.get("/api/users?q=" + key + "&page=2");
+            assertThat(usernames(page2)).containsExactly(names.get(20));
+            assertThat(json(page2, "$.nextPage")).isNull();
+        }
+
+        @Test
+        void キーワードが空_at_だけ_16文字なら400() throws Exception {
+            for (String q : List.of("", "  ", "@", "a".repeat(16))) {
+                MvcResult result = a.get("/api/users?q=" + q);
+                assertThat(result.getResponse().getStatus()).as(q).isEqualTo(400);
+                assertThat(json(result, "$.error")).isEqualTo("@ を除いて1〜15文字で入力してください");
+            }
+            assertThat(a.get("/api/users").getResponse().getStatus()).isEqualTo(400);
+            // @ を除いて15文字なら探せる
+            assertThat(a.get("/api/users?q=@" + "a".repeat(15)).getResponse().getStatus()).isEqualTo(200);
+        }
+
+        @Test
+        void page_が1未満や数字でなければ400() throws Exception {
+            assertThat(a.get("/api/users?q=a&page=0").getResponse().getStatus()).isEqualTo(400);
+            assertThat(a.get("/api/users?q=a&page=x").getResponse().getStatus()).isEqualTo(400);
+        }
+
+        @Test
+        void ログインしていなければ401() throws Exception {
+            Browser guest = new Browser(mockMvc);
+            assertThat(guest.get("/api/users?q=a").getResponse().getStatus()).isEqualTo(401);
+        }
+    }
+
     /** A17（docs/features/f7-profile.md「3.2」「4. 入力のルール」、要件定義書の T18 のうち表示名・自己紹介） */
     @Nested
     class プロフィールの編集 {
