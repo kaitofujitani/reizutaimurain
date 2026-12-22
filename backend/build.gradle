@@ -29,6 +29,9 @@ dependencies {
 	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
 	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
+	// 画像の保存先（AWS S3）。開発では S3 と同じ使い方ができる RustFS（compose.yaml）につなぐ
+	implementation platform('software.amazon.awssdk:bom:2.61.5')
+	implementation 'software.amazon.awssdk:s3'
 	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
@@ -38,6 +41,19 @@ dependencies {
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 	testImplementation 'org.testcontainers:testcontainers-postgresql'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// 開発用の起動（./gradlew bootRun）では、S3 の代わりに RustFS（compose.yaml）につなぐ。鍵は compose.yaml の開発用の値。
+// 本物の S3 で確かめるときは、S3_ENDPOINT を空にして起動する（S3_ENDPOINT= S3_BUCKET=バケット名 ./gradlew bootRun）。
+// そのときの鍵はコードに置かず、aws login などで手元に用意したものを AWS SDK が読む
+tasks.named('bootRun') {
+	def endpoint = System.getenv().getOrDefault('S3_ENDPOINT', 'http://localhost:9000')
+	systemProperty 'app.s3.endpoint', endpoint
+	if (endpoint) {
+		systemProperty 'app.s3.access-key', 'reizutaimurain'
+		systemProperty 'app.s3.secret-key', 'reizutaimurain'
+		systemProperty 'app.s3.create-bucket', 'true'
+	}
 }
 
 tasks.named('test') {

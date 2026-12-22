@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- post_images テーブルの SQL。値は #{} のプレースホルダーで渡し、SQL に直接埋め込まない -->
+<mapper namespace="com.example.reizutaimurain.repository.PostImageMapper">
+
+  <!-- position は 1 から、keys の順に振る -->
+  <insert id="insertAll">
+    INSERT INTO post_images (post_id, image_url, position)
+    VALUES
+    <foreach collection="keys" item="key" index="index" separator=",">
+      (#{postId}, #{key}, #{index} + 1)
+    </foreach>
+  </insert>
+
+  <!--
+    一覧の画像は、一覧を取ったあとに IN でまとめて1回で読む（docs/database.md「一覧で1件ごとに SQL を呼ばない」）。
+    postIds が空のときは呼ばない（IN () は SQL の誤りになる）
+  -->
+  <select id="findByPostIds" resultType="com.example.reizutaimurain.entity.PostImage">
+    SELECT post_id, image_url, position
+    FROM post_images
+    WHERE post_id IN
+    <foreach collection="postIds" item="postId" open="(" separator="," close=")">
+      #{postId}
+    </foreach>
+    ORDER BY post_id, position
+  </select>
+
+  <select id="findKeys" resultType="string">
+    SELECT image_url FROM post_images WHERE post_id = #{postId} ORDER BY position
+  </select>
+
+</mapper>

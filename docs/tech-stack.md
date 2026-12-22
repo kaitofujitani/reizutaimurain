@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「9. システム構成の概要」） |
-| 更新日 | 2026-12-15 |
+| 更新日 | 2026-12-22 |
 
 **まとめ**
 
@@ -73,8 +73,9 @@ flowchart LR
 |---|---|---|
 | PostgreSQL | データベース | 決まっていること（1.1）。大文字と小文字を区別しない検索（`ILIKE`）や、部分一致を速くする拡張（`pg_trgm`）があり、ユーザー検索に向いている |
 | AWS S3 | 画像の保存 | 画像をサーバーのディスクに置くと、サーバーを作り直したときに消えてしまう。S3 なら画像をサーバーと切り離して保存できる |
-| Docker | 開発用の PostgreSQL と MinIO を動かす | 自分の PC に直接入れずに、決まったバージョンのデータベースをすぐ用意できる |
+| Docker | 開発用の PostgreSQL と MinIO（→ RustFS）を動かす | 自分の PC に直接入れずに、決まったバージョンのデータベースをすぐ用意できる |
 | MinIO | 開発中の S3 の代わり | S3 と同じ使い方ができる。開発中に AWS の費用がかからず、本物のバケットを汚さない。接続先は環境変数で切り替える（[API設計書](api.md)「1.5 環境変数」） |
+| RustFS | 開発中の S3 の代わり（2026-12-22 に MinIO から変えた） | MinIO の Docker イメージが Docker Hub から消えて手に入らなくなったため。MinIO と同じく S3 と同じ使い方ができ、Docker で動き、Mac（arm64）にも対応している |
 | GitHub | ソースコードの管理 | Issue → PR の流れで作業を管理する |
 | Terraform | AWS の環境を作る・変える | AWS の構成（[インフラ構成書](infra.md)）をコードで書いて残せる。同じ環境を何度でも作り直せ、使わない期間は環境ごと消して費用を抑えやすい |
 
@@ -94,6 +95,8 @@ flowchart LR
 | サーバー | Spring Boot | 4.1（4.1.2。`backend/build.gradle`） |
 | サーバー | Gradle | Spring Boot 4.1 のひな形（Spring Initializr）が使う版（9.9。Groovy の書き方） |
 | サーバー | jjwt | 0.13 |
+| サーバー | AWS SDK for Java | 2（2.61.5。S3 の読み書きと署名付き URL。`backend/build.gradle`） |
+| 開発 | RustFS | 1.1（1.1.0。`backend/compose.yaml`） |
 | データベース | PostgreSQL | 18（開発の Docker・テストの Testcontainers・本番の RDS でそろえる） |
 | AWS | Terraform | 開発を始めるときの最新版を記入する |
 

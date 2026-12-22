@@ -71,7 +71,7 @@ flowchart LR
 │   │   ├── mapper/                        MyBatis の SQL（UserMapper.xml など）
 │   │   └── db/migration/                  Flyway のテーブル作成・変更の SQL（V1__…sql から順に）
 │   ├── src/test/java/                     テスト
-│   ├── compose.yaml                       開発用の PostgreSQL（5432）と S3 の代わり（MinIO）
+│   ├── compose.yaml                       開発用の PostgreSQL（5432）と S3 の代わり（RustFS・9000。当初の予定は MinIO）
 │   └── build.gradle
 └── docs/                                  設計資料
 ```
@@ -80,10 +80,13 @@ flowchart LR
 
 | 場面 | 動かし方 |
 |---|---|
-| 開発 | `backend` で `docker compose up -d`（PostgreSQL と MinIO）、`./gradlew bootRun`（8080）。`frontend` で `npm run dev`（5173）。画面からの `/api` は Vite が 8080 に転送するので、本番と同じ URL のまま開発できる。起動はスキル `/dev-up` を使う |
+| 開発 | `backend` で `docker compose up -d`（PostgreSQL と RustFS。当初の予定は MinIO）、`./gradlew bootRun`（8080）。`frontend` で `npm run dev`（5173）。画面からの `/api` は Vite が 8080 に転送するので、本番と同じ URL のまま開発できる。起動はスキル `/dev-up` を使う |
 | 公開 | ① `frontend` をビルド ② できたファイルを Spring Boot の `static` に入れる ③ `backend` をビルドして1つの jar にする ④ EC2 で起動する。AWS の構成は [インフラ構成書](infra.md) |
 
 - 開発では S3 の代わりに、S3 と同じ使い方ができる **MinIO** を Docker で動かす。AWS の費用がかからず、本物のバケットを汚さない。接続先は環境変数 `S3_ENDPOINT` で切り替える
+  - （2026-12-22 追記）MinIO の Docker イメージが Docker Hub から消えて手に入らなくなったため、同じく S3 と同じ使い方ができる **RustFS**（`rustfs/rustfs`）にした。使い方と考え方は MinIO と同じ
+  - `./gradlew bootRun` は、`S3_ENDPOINT` が未設定なら RustFS（`http://localhost:9000`）につなぎ、鍵は `compose.yaml` の開発用の値を使う（`build.gradle`）。バケットは起動時に作る。本物の S3 で確かめるときは `S3_ENDPOINT` を空にして起動する（`S3_ENDPOINT= S3_BUCKET=バケット名 ./gradlew bootRun`。鍵は `aws login` などで手元に用意したものを使う）
+  - テストは S3 にも RustFS にもつながず、メモリーに保存する偽物（`FakeImageStorage`）を使う。CI に AWS の鍵は要らない
 
 ### 1.5 環境変数
 
@@ -94,12 +97,12 @@ flowchart LR
 | `DB_URL` | PostgreSQL の接続先（`jdbc:postgresql://…`） | 未設定なら開発用 DB（`localhost:5432`） |
 | `DB_USERNAME` | データベースのユーザー名 | 開発用の値 |
 | `DB_PASSWORD` | データベースのパスワード | 開発用の値 |
-| `S3_BUCKET` | 画像を保存するバケット名 | MinIO のバケット名 |
+| `S3_BUCKET` | 画像を保存するバケット名 | 未設定なら `reizutaimurain-images`（RustFS に起動時に作る） |
 | `S3_REGION` | バケットのリージョン | `ap-northeast-1` |
-| `S3_ENDPOINT` | S3 の接続先。未設定なら AWS の S3 | `http://localhost:9000`（MinIO） |
+| `S3_ENDPOINT` | S3 の接続先。未設定なら AWS の S3 | `http://localhost:9000`（RustFS。`./gradlew bootRun` が未設定のとき入れる） |
 | `JWT_SECRET` | アクセストークン（JWT）の署名の鍵。Base64 で32バイト以上。**本番では必ず設定する** | 未設定なら起動のたびに鍵を作る（再起動するとアクセストークンは使えなくなるが、再発行で戻る） |
 
-- AWS のアクセスキーは環境変数に置かない。本番は EC2 の IAM ロールの権限を使う。開発の MinIO の鍵は `compose.yaml` の開発用の値を使う
+- AWS のアクセスキーは環境変数に置かない。本番は EC2 の IAM ロールの権限を使う。開発の RustFS（当初の予定は MinIO）の鍵は `compose.yaml` の開発用の値を使う
 
 ---
 
@@ -361,6 +364,8 @@ GET /api/posts?tab=all&cursor=…       続き
 
 - 本文が空（空白・改行だけも含む）か280文字を超えたら `400`
 - 画像は [F4 画像投稿](features/f4-image.md) のルールで確かめる。5個以上、または形式が違えば `400`、1枚5MBを超えたら `413`
+  - 5個以上のときの文言は「画像は4枚までです」。形式違い（空のファイルも）と 5MB 超は「JPEG・PNG・GIF・WebP の、5MB までの画像を選んでください」
+  - 本文と画像を全部確かめてから保存を始める（ルール違反なら何も保存しない）
 - 形式はファイルの中身（先頭のバイト）で確かめ、拡張子は信用しない
 - posts を保存 → 画像を S3 に保存 → post_images を保存、の順に行う。途中で失敗したら、データベースは取り消し、S3 に保存した画像も消す
 - 成功したら `201` と、作った投稿（Post）を返す

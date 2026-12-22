@@ -2,6 +2,7 @@
 // 表示するのはコメント数といいね数だけで、インプレッション数とリツイートは出さない。
 // 本文は文字として出す（React が HTML として解釈しないようにする）。
 // 一覧では本文を押すと投稿詳細（S4）へ移る。詳細（detail）では正確な日時と「編集」「削除」などのボタン（actions）を出す。
+// 画像は本文の下に出す（PostImages。押すと拡大する）。
 // ♡ を押すと、ページを移動せずにいいね／取り消しが切り替わる（LikeButton）。
 // アイコン・表示名・ユーザー名を押すと、その人のプロフィール（S5）へ移る
 import { Box, Link, Stack, Typography } from "@mui/material";
@@ -10,6 +11,7 @@ import { Link as RouterLink } from "react-router";
 import { fullDateTime, relativeTime } from "../format";
 import type { Post } from "../types";
 import { LikeButton } from "./LikeButton";
+import { PostImages } from "./PostImages";
 import { AvatarLink, NameLink } from "./UserLinks";
 import { VisuallyHidden } from "./VisuallyHidden";
 
@@ -62,6 +64,8 @@ export function PostCard({ post, detail = false, actions }: Props) {
             {body}
           </Link>
         )}
+        {/* 画像はボタン（押すと拡大）なので、本文のリンクの外に置く（リンクの中にボタンを入れない） */}
+        <PostImages images={post.images} />
         {detail && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             <time dateTime={post.createdAt}>{fullDateTime(post.createdAt)}</time>

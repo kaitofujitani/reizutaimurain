@@ -1,13 +1,13 @@
 #!/bin/bash
 # Claude Code の PreToolUse フック。
 # 開発用のサーバーを決まったポート以外で起動するコマンドを止める（exit 2 でブロック）。
-#   画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432（CLAUDE.md の「開発用サーバーのポート」）
+#   画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432・S3 の代わり（RustFS）9000（CLAUDE.md の「開発用サーバーのポート」）
 # ポートが使われていたら、別のポートに逃げずに /dev-up スキル（.claude/skills/dev-up/free-ports.sh）で空ける。
 
 cmd=$(jq -r '.tool_input.command // ""')
 
 block() {
-  echo "開発用サーバーは決まったポート（画面 5173・バックエンド 8080・DB 5432）でしか起動できません（$1）。" >&2
+  echo "開発用サーバーは決まったポート（画面 5173・バックエンド 8080・DB 5432・RustFS 9000）でしか起動できません（$1）。" >&2
   echo "ポートが使われているときは、bash .claude/skills/dev-up/free-ports.sh で使っているプロセスを止めてから、決まったポートで起動してください。" >&2
   exit 2
 }
@@ -35,8 +35,8 @@ for p in $(echo "$cmd" | grep -Eo 'server\.port=[0-9]+' | grep -Eo '[0-9]+$'); d
   [ "$p" != 8080 ] && block "server.port=$p"
 done
 
-# Docker: 5432・8080・5173 を別のポート番号で公開しない（-p 5433:5432 など）
-for m in $(echo "$cmd" | grep -Eo -- '-p[= ]*[0-9]+:(5432|8080|5173)\b' | grep -Eo '[0-9]+:[0-9]+$'); do
+# Docker: 5432・8080・5173・9000 を別のポート番号で公開しない（-p 5433:5432 など）
+for m in $(echo "$cmd" | grep -Eo -- '-p[= ]*[0-9]+:(5432|8080|5173|9000)\b' | grep -Eo '[0-9]+:[0-9]+$'); do
   [ "${m%%:*}" != "${m##*:}" ] && block "-p $m"
 done
 

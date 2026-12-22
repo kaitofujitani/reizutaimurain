@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
@@ -60,6 +61,13 @@ class Browser {
     /** multipart/form-data で送る（投稿など）。params は項目名と値 */
     MvcResult postMultipart(String url, Map<String, String> params) throws Exception {
         return send(multipart(url, params), true);
+    }
+
+    /** multipart/form-data でファイルも一緒に送る（画像付きの投稿など） */
+    MvcResult postMultipart(String url, Map<String, String> params, List<MockMultipartFile> files) throws Exception {
+        MockMultipartHttpServletRequestBuilder builder = multipart(url, params);
+        files.forEach(builder::file);
+        return send(builder, true);
     }
 
     /** multipart/form-data を、CSRF 対策のトークンを付けずに送る */
