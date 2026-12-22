@@ -29,12 +29,11 @@ public record PostResponse(
     public record Image(String url, int position) {
     }
 
-    /** images は署名付き URL にした画像（表示の順）。画像がなければ空 */
-    public static PostResponse from(PostView post, List<Image> images) {
-        // avatarUrl：アイコンの変更（F7-2）を作るときに、S3 の署名付き URL を返すようにする。それまでは null
+    /** images は署名付き URL にした画像（表示の順）。画像がなければ空。avatarUrl は投稿者のアイコンの署名付き URL（未設定なら null） */
+    public static PostResponse from(PostView post, List<Image> images, String avatarUrl) {
         return new PostResponse(
                 post.getId(),
-                new Author(post.getAuthorUsername(), post.getAuthorDisplayName(), null),
+                new Author(post.getAuthorUsername(), post.getAuthorDisplayName(), avatarUrl),
                 post.getBody(),
                 images,
                 post.getCommentCount(),

@@ -13,6 +13,13 @@
     WHERE id = #{id}
   </select>
 
+  <select id="findByIdForUpdate" resultType="com.example.reizutaimurain.entity.User">
+    SELECT <include refid="columns"/>
+    FROM users
+    WHERE id = #{id}
+    FOR UPDATE
+  </select>
+
   <!-- lower(email) のユニークインデックスが使われる -->
   <select id="findByEmail" resultType="com.example.reizutaimurain.entity.User">
     SELECT <include refid="columns"/>
@@ -64,6 +71,13 @@
   <update id="updateProfile">
     UPDATE users
     SET display_name = #{displayName}, bio = #{bio}, updated_at = now()
+    WHERE id = #{id}
+  </update>
+
+  <!-- avatar_url には S3 のオブジェクトキー（avatars/{ユーザーID}/{ランダムな文字列}.{拡張子}）を入れる -->
+  <update id="updateAvatar">
+    UPDATE users
+    SET avatar_url = #{avatarUrl}, updated_at = now()
     WHERE id = #{id}
   </update>
 

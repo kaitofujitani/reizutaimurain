@@ -8,16 +8,20 @@ import com.example.reizutaimurain.service.AuthService;
 import com.example.reizutaimurain.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
-/** A4 ログイン中のユーザーを取得する・A17 自分の表示名・自己紹介を変える（docs/api.md） */
+/** A4 ログイン中のユーザーを取得する・A17 自分の表示名・自己紹介を変える・A18 自分のアイコンを変える（docs/api.md） */
 @RestController
 @RequestMapping("/api/me")
 public class MeController {
@@ -40,8 +44,8 @@ public class MeController {
         if (loginUser == null) {
             return unauthorized();
         }
-        return authService.findUser(loginUser.getId())
-                .<ResponseEntity<?>>map(user -> ResponseEntity.ok(MeResponse.from(user)))
+        return authService.findMe(loginUser.getId())
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(MeController::unauthorized);
     }
 
@@ -52,6 +56,14 @@ public class MeController {
     @PatchMapping("/profile")
     public MeResponse updateProfile(@AuthenticationPrincipal LoginUser loginUser, @Valid @RequestBody UpdateProfileRequest request) {
         return userService.updateProfile(loginUser.getId(), request);
+    }
+
+    /** A18：multipart/form-data の image に画像を1つ送る。変えられるのはログイン中のユーザー自身だけ */
+    @PutMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public MeResponse updateAvatar(
+            @AuthenticationPrincipal LoginUser loginUser,
+            @RequestParam(name = "image", required = false) MultipartFile image) {
+        return userService.updateAvatar(loginUser.getId(), image);
     }
 
     private static ResponseEntity<?> unauthorized() {

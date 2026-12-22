@@ -6,9 +6,9 @@ import com.example.reizutaimurain.entity.UserView;
 public record UserSummaryResponse(
         String username, String displayName, String avatarUrl, String bio, boolean followedByMe, boolean me) {
 
-    public static UserSummaryResponse from(UserView user) {
-        // avatarUrl：アイコンの変更（F7-2）を作るときに、S3 の署名付き URL を返すようにする。それまでは null
+    /** avatarUrl はアイコンの署名付き URL（未設定なら null） */
+    public static UserSummaryResponse from(UserView user, String avatarUrl) {
         return new UserSummaryResponse(
-                user.getUsername(), user.getDisplayName(), null, user.getBio(), user.isFollowedByMe(), user.isMe());
+                user.getUsername(), user.getDisplayName(), avatarUrl, user.getBio(), user.isFollowedByMe(), user.isMe());
     }
 }

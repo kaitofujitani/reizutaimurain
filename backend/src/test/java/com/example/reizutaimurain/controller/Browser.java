@@ -70,6 +70,22 @@ class Browser {
         return send(builder, true);
     }
 
+    /** ファイルを multipart/form-data の PUT で送る（アイコンの変更など） */
+    MvcResult putMultipart(String url, List<MockMultipartFile> files) throws Exception {
+        return send(putMultipartBuilder(url, files), true);
+    }
+
+    /** ファイルの PUT を、CSRF 対策のトークンを付けずに送る */
+    MvcResult putMultipartWithoutCsrf(String url, List<MockMultipartFile> files) throws Exception {
+        return send(putMultipartBuilder(url, files), false);
+    }
+
+    private static MockMultipartHttpServletRequestBuilder putMultipartBuilder(String url, List<MockMultipartFile> files) {
+        MockMultipartHttpServletRequestBuilder builder = MockMvcRequestBuilders.multipart(HttpMethod.PUT, url);
+        files.forEach(builder::file);
+        return builder;
+    }
+
     /** multipart/form-data を、CSRF 対策のトークンを付けずに送る */
     MvcResult postMultipartWithoutCsrf(String url, Map<String, String> params) throws Exception {
         return send(multipart(url, params), false);

@@ -13,10 +13,10 @@ public record UserProfileResponse(
         long followingCount,
         long followerCount) {
 
-    public static UserProfileResponse from(UserView user) {
-        // avatarUrl：アイコンの変更（F7-2）を作るときに、S3 の署名付き URL を返すようにする。それまでは null
+    /** avatarUrl はアイコンの署名付き URL（未設定なら null） */
+    public static UserProfileResponse from(UserView user, String avatarUrl) {
         return new UserProfileResponse(
-                user.getUsername(), user.getDisplayName(), null, user.getBio(),
+                user.getUsername(), user.getDisplayName(), avatarUrl, user.getBio(),
                 user.isFollowedByMe(), user.isMe(), user.getFollowingCount(), user.getFollowerCount());
     }
 }

@@ -1,4 +1,4 @@
-// ユーザー・フォローの API（docs/api.md の A15〜A17・A19〜A23）。ユーザー名は大文字と小文字を区別しない
+// ユーザー・フォローの API（docs/api.md の A15〜A23）。ユーザー名は大文字と小文字を区別しない
 import type { Me, Page, Post, ProfileInput, SearchPage, UserProfile, UserSummary } from "../types";
 import { request } from "./client";
 
@@ -23,6 +23,12 @@ export const usersApi = {
     request<Page<Post>>("GET", withCursor(`${userPath(username)}/posts`, cursor)),
   /** A17 自分の表示名・自己紹介を変える。ルール違反は 400（fields に欄ごとの理由） */
   updateProfile: (input: ProfileInput) => request<Me>("PATCH", "/api/me/profile", input),
+  /** A18 自分のアイコンを変える。multipart/form-data の image に1枚。形式違いは 400、5MB 超は 413 */
+  updateAvatar: (image: File) => {
+    const form = new FormData();
+    form.append("image", image);
+    return request<Me>("PUT", "/api/me/avatar", form);
+  },
   /** A19 フォローする（何度呼んでも結果が同じ） */
   follow: (username: string) => request<FollowState>("PUT", `${userPath(username)}/follow`),
   /** A20 フォローを解除する */

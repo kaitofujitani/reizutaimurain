@@ -1,10 +1,12 @@
 package com.example.reizutaimurain.service;
 
 import com.example.reizutaimurain.dto.LoginRequest;
+import com.example.reizutaimurain.dto.MeResponse;
 import com.example.reizutaimurain.dto.SignupRequest;
 import com.example.reizutaimurain.entity.User;
 import com.example.reizutaimurain.repository.UserMapper;
 import com.example.reizutaimurain.security.LoginUser;
+import com.example.reizutaimurain.storage.ImageStorage;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,11 +30,14 @@ public class AuthService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
+    private final ImageStorage imageStorage;
 
-    public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager) {
+    public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager,
+            ImageStorage imageStorage) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
+        this.imageStorage = imageStorage;
     }
 
     /**
@@ -83,8 +88,8 @@ public class AuthService {
         return authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email, password));
     }
 
-    /** ログイン中のユーザーを読む（A4）。消されていれば空 */
-    public Optional<User> findUser(long id) {
-        return userMapper.findById(id);
+    /** ログイン中のユーザーを返す形で読む（A1・A2・A4）。アイコンは署名付き URL にする。消されていれば空 */
+    public Optional<MeResponse> findMe(long id) {
+        return userMapper.findById(id).map(user -> MeResponse.from(user, imageStorage.urlOrNull(user.getAvatarUrl())));
     }
 }

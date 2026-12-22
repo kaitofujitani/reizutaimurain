@@ -1,8 +1,8 @@
 // S6 プロフィール編集画面（docs/screens.md「2.6」、docs/features/f7-profile.md「3.2」）。
 // 今の表示名・自己紹介を入れて開き、書き換えて「保存」を押すと、サーバーが確かめて保存し、自分のプロフィール（S5）に戻る。
-// アイコンの変更（「画像を変更」・A18）は S3 の準備ができてから足す
+// アイコンは「画像を変更」で選ぶとプレビューが出て、「保存」で表示名・自己紹介と一緒に保存する（A18 のあとに A17）
 import { Alert, Box, Button, CircularProgress, Container, Stack, TextField, Typography } from "@mui/material";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { authApi } from "../api/auth";
 import { ApiError } from "../api/client";
@@ -11,7 +11,7 @@ import { AppHeader } from "../components/AppHeader";
 import { UserAvatar } from "../components/UserAvatar";
 import { profilePath } from "../paths";
 import type { Me } from "../types";
-import { MAX_BIO_LENGTH, charCount, validateBio, validateDisplayName } from "../validation";
+import { IMAGE_TYPES, MAX_BIO_LENGTH, charCount, validateBio, validateDisplayName, validateImage } from "../validation";
 
 const ERROR_MESSAGE = "エラーが起きました";
 
@@ -20,6 +20,12 @@ type Errors = Partial<Record<Field, string | null>>;
 
 /** 表示名と自己紹介を確かめる（サーバーと同じルール） */
 const check = (name: string, text: string): Errors => ({ displayName: validateDisplayName(name), bio: validateBio(text) });
+
+/** 選んだアイコン。url はプレビュー用にブラウザの中だけで使う URL（使い終わったら revokeObjectURL で手放す） */
+interface PickedAvatar {
+  file: File;
+  url: string;
+}
 
 export function ProfileEditPage() {
   const navigate = useNavigate();
@@ -32,6 +38,21 @@ export function ProfileEditPage() {
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [avatar, setAvatar] = useState<PickedAvatar | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  // 画面を離れたら、プレビュー用の URL を手放す
+  const avatarRef = useRef(avatar);
+  useEffect(() => {
+    avatarRef.current = avatar;
+  }, [avatar]);
+  useEffect(
+    () => () => {
+      if (avatarRef.current) URL.revokeObjectURL(avatarRef.current.url);
+    },
+    [],
+  );
 
   // 今の値（A4）を入れて開く。ログインしていなければログイン画面へ移る
   useEffect(() => {
@@ -66,6 +87,18 @@ export function ProfileEditPage() {
     if (submitted) setErrors(check(displayName, value));
   };
 
+  const pickAvatar = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // 同じファイルをもう一度選んでも change が起きるように空にする
+    event.target.value = "";
+    if (!file) return;
+    const invalid = validateImage(file);
+    setAvatarError(invalid);
+    if (invalid) return;
+    if (avatar) URL.revokeObjectURL(avatar.url);
+    setAvatar({ file, url: URL.createObjectURL(file) });
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!me) return;
@@ -77,6 +110,8 @@ export function ProfileEditPage() {
 
     setSubmitting(true);
     try {
+      // アイコンを先に保存する（サーバーが画像を断ったら、表示名・自己紹介も保存せずに画面に残る）
+      if (avatar) await usersApi.updateAvatar(avatar.file);
       const saved = await usersApi.updateProfile({ displayName: displayName.trim(), bio });
       navigate(profilePath(saved.username));
     } catch (e) {
@@ -117,8 +152,32 @@ export function ProfileEditPage() {
         {me && (
           <Box component="form" noValidate onSubmit={submit} sx={{ p: 2 }}>
             <Stack spacing={2}>
-              {/* 入力中の表示名の頭文字で出す（アイコンが未設定のとき） */}
-              <UserAvatar displayName={displayName.trim() || me.displayName} avatarUrl={me.avatarUrl} size={72} />
+              <Box>
+                <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+                  {/* 選んだ画像、今のアイコン、未設定なら入力中の表示名の頭文字の順に出す */}
+                  <UserAvatar
+                    displayName={displayName.trim() || me.displayName}
+                    avatarUrl={avatar?.url ?? me.avatarUrl}
+                    size={72}
+                  />
+                  <Button variant="outlined" onClick={() => fileInput.current?.click()} disabled={submitting}>
+                    画像を変更
+                  </Button>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept={IMAGE_TYPES.join(",")}
+                    hidden
+                    aria-label="アイコンの画像を選ぶ"
+                    onChange={pickAvatar}
+                  />
+                </Stack>
+                {avatarError && (
+                  <Alert severity="error" role="alert" sx={{ mt: 1 }}>
+                    {avatarError}
+                  </Alert>
+                )}
+              </Box>
               <TextField
                 id="displayName"
                 name="displayName"

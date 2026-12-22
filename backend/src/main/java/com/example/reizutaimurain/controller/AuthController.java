@@ -101,8 +101,6 @@ public class AuthController {
             csrfToken.getToken();
         }
 
-        return authService.findUser(loginUser.getId())
-                .map(MeResponse::from)
-                .orElseThrow();
+        return authService.findMe(loginUser.getId()).orElseThrow();
     }
 }

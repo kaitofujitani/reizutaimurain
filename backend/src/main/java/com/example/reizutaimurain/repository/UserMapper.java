@@ -13,6 +13,9 @@ public interface UserMapper {
 
     Optional<User> findById(long id);
 
+    /** 1件を読み、アイコンを変え終わるまで行を押さえる（同時に変えたときに古い画像を消し損ねないため） */
+    Optional<User> findByIdForUpdate(long id);
+
     /** メールアドレスで探す（大文字と小文字を区別しない） */
     Optional<User> findByEmail(String email);
 
@@ -41,6 +44,9 @@ public interface UserMapper {
 
     /** 表示名・自己紹介を書き換える（A17） */
     void updateProfile(@Param("id") long id, @Param("displayName") String displayName, @Param("bio") String bio);
+
+    /** アイコン（S3 のオブジェクトキー）を書き換える（A18） */
+    void updateAvatar(@Param("id") long id, @Param("avatarUrl") String avatarUrl);
 
     /** 1件追加する。採番した id を user に入れる */
     void insert(User user);
