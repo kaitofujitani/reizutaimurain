@@ -107,7 +107,6 @@ export function ProfilePage() {
               <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between" }}>
                 <UserAvatar displayName={profile.displayName} avatarUrl={profile.avatarUrl} size={72} />
                 {profile.me ? (
-                  // 編集（S6・F7-2）の画面は、その機能を作るときに足す
                   <Button component={RouterLink} to="/settings/profile" variant="outlined" sx={{ borderRadius: 999 }}>
                     編集
                   </Button>

@@ -1,5 +1,5 @@
-// ユーザー・フォローの API（docs/api.md の A15・A16・A19〜A22）。ユーザー名は大文字と小文字を区別しない
-import type { Page, Post, UserProfile, UserSummary } from "../types";
+// ユーザー・フォローの API（docs/api.md の A15〜A17・A19〜A22）。ユーザー名は大文字と小文字を区別しない
+import type { Me, Page, Post, ProfileInput, UserProfile, UserSummary } from "../types";
 import { request } from "./client";
 
 /** A19・A20 の返す内容：変えたあとの状態と、相手のフォロワー数 */
@@ -21,6 +21,8 @@ export const usersApi = {
   /** A16 ユーザーの投稿の一覧（新しい順に20件） */
   posts: (username: string, cursor?: string | null) =>
     request<Page<Post>>("GET", withCursor(`${userPath(username)}/posts`, cursor)),
+  /** A17 自分の表示名・自己紹介を変える。ルール違反は 400（fields に欄ごとの理由） */
+  updateProfile: (input: ProfileInput) => request<Me>("PATCH", "/api/me/profile", input),
   /** A19 フォローする（何度呼んでも結果が同じ） */
   follow: (username: string) => request<FollowState>("PUT", `${userPath(username)}/follow`),
   /** A20 フォローを解除する */

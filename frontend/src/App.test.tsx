@@ -1022,6 +1022,86 @@ describe("S5 プロフィール", () => {
   });
 });
 
+/** S6 を直接開く（今の値は GET /api/me の YAMADA） */
+async function openEdit() {
+  const server = fakeServer({ access: true, refresh: true });
+  const user = userEvent.setup();
+  renderAt("/settings/profile");
+  await screen.findByRole("heading", { name: "プロフィールを編集" });
+  return { server, user };
+}
+
+describe("S6 プロフィール編集", () => {
+  it("T18 自分のプロフィールの「編集」から開き、表示名・自己紹介を変えて保存すると、プロフィールに戻って新しい値が出る", async () => {
+    const { server, user } = await openProfile(makeProfile({ username: "yamada", displayName: "山田 太郎", bio: null, me: true }));
+    await user.click(screen.getByRole("link", { name: "編集" }));
+
+    // 今の値が入っている
+    const name = await screen.findByRole("textbox", { name: "表示名" });
+    expect(name).toHaveValue("山田 太郎");
+    const bio = screen.getByRole("textbox", { name: "自己紹介" });
+    expect(bio).toHaveValue("");
+    expect(screen.getByTestId("url")).toHaveTextContent("/settings/profile");
+
+    server.override["PATCH /api/me/profile"] = (body) => {
+      const b = body as { displayName: string; bio: string };
+      server.override["GET /api/users/yamada"] = () =>
+        json(200, makeProfile({ username: "yamada", displayName: b.displayName, bio: b.bio, me: true }));
+      return json(200, { ...YAMADA, displayName: b.displayName, bio: b.bio });
+    };
+    await user.clear(name);
+    await user.type(name, "  山田 花子 ");
+    await user.type(bio, "1行目{Enter}2行目");
+    expect(screen.getByText("7/160")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(await screen.findByRole("heading", { name: "山田 花子" })).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/users/yamada");
+    expect(screen.getByRole("main")).toHaveTextContent("1行目 2行目");
+    const patch = server.calls.find((c) => c.method === "PATCH");
+    // 表示名は前後の空白を除いて送る。CSRF のトークンも付ける
+    expect(patch?.body).toEqual({ displayName: "山田 花子", bio: "1行目\n2行目" });
+    expect(patch?.xsrf).toBeTruthy();
+  });
+
+  it("表示名が空、自己紹介が160文字を超えるときは、欄の下にエラーを出して送らない", async () => {
+    const { server, user } = await openEdit();
+    const name = screen.getByRole("textbox", { name: "表示名" });
+    await user.clear(name);
+    await user.click(screen.getByRole("textbox", { name: "自己紹介" }));
+    await user.paste("あ".repeat(161));
+    expect(screen.getByText("161/160")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(screen.getByText("1〜50文字で入力してください")).toBeInTheDocument();
+    expect(screen.getByText("160文字までで入力してください")).toBeInTheDocument();
+    expect(server.calls.some((c) => c.method === "PATCH")).toBe(false);
+
+    // 直すとエラーが消える
+    await user.type(name, "山田");
+    expect(screen.queryByText("1〜50文字で入力してください")).not.toBeInTheDocument();
+  });
+
+  it("サーバーが欄ごとのエラーを返したら、その欄の下に出して画面に残る", async () => {
+    const { server, user } = await openEdit();
+    server.override["PATCH /api/me/profile"] = () =>
+      json(400, { error: "入力に誤りがあります", fields: { displayName: "1〜50文字で入力してください" } });
+
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(await screen.findByText("1〜50文字で入力してください")).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/settings/profile");
+    expect(screen.getByRole("button", { name: "保存" })).toBeEnabled();
+  });
+
+  it("ログインしていなければ、ログイン画面へ移る", async () => {
+    fakeServer();
+    renderAt("/settings/profile");
+    expect(await screen.findByRole("button", { name: "ログイン" })).toBeInTheDocument();
+  });
+});
+
 /** テスト用の一覧のユーザー */
 function summary(overrides: Partial<UserSummary>): UserSummary {
   return { username: "x", displayName: "X", avatarUrl: null, bio: null, followedByMe: false, me: false, ...overrides };

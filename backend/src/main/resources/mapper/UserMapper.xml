@@ -44,6 +44,13 @@
     WHERE u.id = #{id}
   </select>
 
+  <!-- A17 表示名・自己紹介を変える。両方とも今の値（変えない項目も）を渡す -->
+  <update id="updateProfile">
+    UPDATE users
+    SET display_name = #{displayName}, bio = #{bio}, updated_at = now()
+    WHERE id = #{id}
+  </update>
+
   <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
     INSERT INTO users (username, display_name, email, password_hash)
     VALUES (#{username}, #{displayName}, #{email}, #{passwordHash})
