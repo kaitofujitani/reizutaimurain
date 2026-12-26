@@ -574,7 +574,7 @@ sequenceDiagram
 | 受け取る大きさ | 1ファイル5MBまで、1回の送信で合計21MBまで（`spring.servlet.multipart.max-file-size=5MB`・`max-request-size=21MB`） |
 | 形式の確認 | ファイルの先頭のバイトで JPEG・PNG・GIF・WebP かを確かめる |
 | 保存先のキー | 投稿：`posts/{投稿ID}/{連番}.{拡張子}`、アイコン：`avatars/{ユーザー名ではなくユーザーID}/{ランダムな文字列}.{拡張子}` |
-| 表示用の URL | API が返すたびに、署名付き URL を作る。**有効期限は1時間**（案。[F4](features/f4-image.md)「7. 未決事項」） |
+| 表示用の URL | API が返すたびに、署名付き URL を作る。**有効期限は1時間**（案。[F4](features/f4-image.md)「7. 未決事項」。2026-12-26 に1時間で決定） |
 | 縮小 | しない（案）。保存した画像をそのまま返す |
 
 - 署名付き URL は、画面を開いたままにすると1時間で見られなくなる。読み込み直すと新しい URL になる

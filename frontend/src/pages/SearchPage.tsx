@@ -13,9 +13,13 @@ import { searchKeyword, validateSearchKeyword } from "../validation";
 
 const ERROR_MESSAGE = "エラーが起きました";
 
-/** 読み込んだ結果。どのキーワードの結果かも持ち、URL のキーワードと違えば（変えた直後は）読み込み中として扱う */
+/**
+ * 読み込んだ結果。どの検索の結果か（キーワードと何回目の「検索」か）も持ち、
+ * 今の検索と違えば（検索し直した直後は）読み込み中として扱う
+ */
 interface Loaded {
   keyword: string;
+  attempt: number;
   users: UserSummary[];
   nextPage: number | null;
   error: string | null;
@@ -32,40 +36,43 @@ export function SearchPage() {
   const invalid = searched ? validateSearchKeyword(keyword) : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // 「検索」を押した回数。同じキーワードでも押すたびに読み込み直す（通信に失敗したあとにやり直せるように）
+  const [attempt, setAttempt] = useState(0);
 
-  const current = loaded?.keyword === keyword ? loaded : null;
+  const isCurrent = (result: Loaded | null) => result?.keyword === keyword && result.attempt === attempt;
+  const current = isCurrent(loaded) ? loaded : null;
   const toLogin = useCallback(() => navigate("/login", { replace: true }), [navigate]);
 
-  // キーワードが変わったら（検索したら・戻るボタンで戻ったら）、最初の20件を読み込む。途中で変わったら前の結果は使わない
+  // 検索したら・戻るボタンでキーワードが変わったら、最初の20件を読み込む。途中で変わったら前の結果は使わない
   useEffect(() => {
     if (!searched || invalid) return;
     let active = true;
     usersApi.search(keyword).then(
-      (page) => active && setLoaded({ keyword, users: page.items, nextPage: page.nextPage, error: null }),
+      (page) => active && setLoaded({ keyword, attempt, users: page.items, nextPage: page.nextPage, error: null }),
       (e: unknown) => {
         if (!active) return;
         if (e instanceof ApiError && e.status === 401) toLogin();
-        else setLoaded({ keyword, users: [], nextPage: null, error: e instanceof ApiError ? e.message : ERROR_MESSAGE });
+        else setLoaded({ keyword, attempt, users: [], nextPage: null, error: e instanceof ApiError ? e.message : ERROR_MESSAGE });
       },
     );
     return () => {
       active = false;
     };
-  }, [searched, invalid, keyword, toLogin]);
+  }, [searched, invalid, keyword, attempt, toLogin]);
 
   const back = () => (location.key === "default" ? navigate("/") : navigate(-1));
 
   const loadMore = async () => {
     if (!current?.nextPage) return;
     setLoadingMore(true);
+    // 読み込んでいるあいだに検索し直したら、返ってきた結果もエラーも、新しい検索には付けない
+    const sameSearch = (prev: Loaded | null): prev is Loaded => prev === current;
     try {
       const page = await usersApi.search(keyword, current.nextPage);
-      setLoaded((prev) =>
-        prev?.keyword === keyword ? { ...prev, users: [...prev.users, ...page.items], nextPage: page.nextPage } : prev,
-      );
+      setLoaded((prev) => (sameSearch(prev) ? { ...prev, users: [...prev.users, ...page.items], nextPage: page.nextPage } : prev));
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) toLogin();
-      else setLoaded((prev) => prev && { ...prev, error: e instanceof ApiError ? e.message : ERROR_MESSAGE });
+      else setLoaded((prev) => (sameSearch(prev) ? { ...prev, error: e instanceof ApiError ? e.message : ERROR_MESSAGE } : prev));
     } finally {
       setLoadingMore(false);
     }
@@ -84,7 +91,11 @@ export function SearchPage() {
           </Typography>
         </Box>
         {/* 戻るボタンでキーワードが変わったら、入力欄もそのキーワードから始める */}
-        <SearchForm key={q} initial={q} onSearch={(value) => navigate(`/search?${new URLSearchParams({ q: value })}`)} />
+        <SearchForm key={q} initial={q} onSearch={(value) => {
+            setAttempt((n) => n + 1);
+            navigate(`/search?${new URLSearchParams({ q: value })}`);
+          }}
+        />
         {!searched && (
           <Typography color="text.secondary" sx={{ p: 4, textAlign: "center" }}>
             ユーザー名（@ のあとの部分）の一部を入力して検索します

@@ -111,7 +111,13 @@ export function ProfileEditPage() {
     setSubmitting(true);
     try {
       // アイコンを先に保存する（サーバーが画像を断ったら、表示名・自己紹介も保存せずに画面に残る）
-      if (avatar) await usersApi.updateAvatar(avatar.file);
+      if (avatar) {
+        const updated = await usersApi.updateAvatar(avatar.file);
+        // 保存できたアイコンは選んだ状態から外す。表示名・自己紹介の保存が失敗して「保存」を押し直しても、もう一度は送らない
+        URL.revokeObjectURL(avatar.url);
+        setAvatar(null);
+        setMe(updated);
+      }
       const saved = await usersApi.updateProfile({ displayName: displayName.trim(), bio });
       navigate(profilePath(saved.username));
     } catch (e) {

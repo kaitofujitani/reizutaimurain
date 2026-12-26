@@ -124,6 +124,8 @@ export function PostForm({ me, onPosted, onUnauthorized }: Props) {
                   size="small"
                   aria-label={`画像 ${index + 1} を外す`}
                   onClick={() => remove(index)}
+                  // 送っているあいだは外せない（送る画像は押した時点で決まっているため）
+                  disabled={submitting}
                   sx={{
                     position: "absolute",
                     top: 4,
@@ -133,6 +135,7 @@ export function PostForm({ me, onPosted, onUnauthorized }: Props) {
                     bgcolor: "rgba(0, 0, 0, 0.6)",
                     color: "common.white",
                     "&:hover": { bgcolor: "rgba(0, 0, 0, 0.8)" },
+                    "&.Mui-disabled": { bgcolor: "rgba(0, 0, 0, 0.4)", color: "rgba(255, 255, 255, 0.6)" },
                   }}
                 >
                   ×
