@@ -1163,6 +1163,30 @@ describe("S6 プロフィール編集", () => {
       expect(avatarSrc()).toBe("blob:avatar-preview");
       expect(screen.getByRole("button", { name: "保存" })).toBeEnabled();
     });
+
+    it("アイコンは保存できて表示名・自己紹介の保存が失敗したら、画面に残り、「保存」を押し直してもアイコンはもう一度送らない", async () => {
+      const { server, user } = await openEdit();
+      server.override["PUT /api/me/avatar"] = () => json(200, { ...YAMADA, avatarUrl: "https://images.example.test/avatar.png" });
+      let tries = 0;
+      server.override["PATCH /api/me/profile"] = () => {
+        tries++;
+        return tries === 1 ? json(500, { error: "サーバーでエラーが起きました" }) : json(200, YAMADA);
+      };
+
+      await user.upload(screen.getByLabelText("アイコンの画像を選ぶ"), png("me.png"));
+      await user.click(screen.getByRole("button", { name: "保存" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("サーバーでエラーが起きました");
+      expect(screen.getByTestId("url")).toHaveTextContent("/settings/profile");
+      // 保存できたアイコンを出し、プレビュー用の URL は手放す
+      expect(avatarSrc()).toBe("https://images.example.test/avatar.png");
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:avatar-preview");
+
+      await user.click(screen.getByRole("button", { name: "保存" }));
+      await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/users/yamada"));
+      const sent = server.calls.filter((c) => c.method === "PUT" || c.method === "PATCH");
+      expect(sent.map((c) => `${c.method} ${c.path}`)).toEqual(["PUT /api/me/avatar", "PATCH /api/me/profile", "PATCH /api/me/profile"]);
+    });
   });
 
   it("ログインしていなければ、ログイン画面へ移る", async () => {
@@ -1314,6 +1338,52 @@ describe("S8 ユーザー検索", () => {
     expect(screen.getByRole("searchbox", { name: "ユーザー名で検索" })).toHaveValue("sato");
     expect(screen.getByRole("list", { name: "検索結果" })).toHaveTextContent("佐藤");
   });
+
+  it("通信に失敗したあと、同じキーワードでもう一度「検索」を押すと読み込み直す", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    let tries = 0;
+    server.override[searchPath("sato")] = () => {
+      tries++;
+      return tries === 1
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : json(200, { items: [summary({ username: "sato", displayName: "佐藤" })], nextPage: null });
+    };
+    const user = userEvent.setup();
+    renderAt("/search?q=sato");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("通信に失敗しました");
+    await user.click(screen.getByRole("button", { name: "検索" }));
+
+    expect(await screen.findByRole("list", { name: "検索結果" })).toHaveTextContent("佐藤");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(server.calls.filter((c) => c.path === "/api/users?q=sato")).toHaveLength(2);
+  });
+
+  it("「もっと見る」を読み込んでいるあいだに検索し直したら、その失敗を新しい結果に出さない", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    const page1 = Array.from({ length: 20 }, (_, i) => summary({ username: `user${i}`, displayName: `ユーザー${i}` }));
+    server.override[searchPath("user")] = () => json(200, { items: page1, nextPage: 2 });
+    // 続きの返事を待たせて、そのあいだに別のキーワードで検索する。そのあと通信の失敗にする
+    const pending: { fail?: () => void } = {};
+    server.override[searchPath("user", 2)] = () =>
+      new Promise((_, reject) => {
+        pending.fail = () => reject(new TypeError("Failed to fetch"));
+      });
+    server.override[searchPath("sato")] = () => json(200, { items: [summary({ username: "sato", displayName: "佐藤" })], nextPage: null });
+    const user = userEvent.setup();
+    renderAt("/search?q=user");
+
+    await screen.findByRole("list", { name: "検索結果" });
+    await user.click(screen.getByRole("button", { name: "もっと見る" }));
+    const box = screen.getByRole("searchbox", { name: "ユーザー名で検索" });
+    await user.clear(box);
+    await user.type(box, "sato{Enter}");
+    expect(await screen.findByRole("list", { name: "検索結果" })).toHaveTextContent("佐藤");
+
+    await act(async () => pending.fail?.());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "検索結果" })).toHaveTextContent("佐藤");
+  });
 });
 
 /** テスト用の PNG（中身は 0 で埋める。形式はブラウザが決めた type で確かめる） */
@@ -1426,6 +1496,30 @@ describe("画像（F4）", () => {
     await user.click(screen.getByRole("button", { name: "投稿" }));
     await screen.findByText("2枚だけ");
     expect(sentImageNames(server.calls)).toEqual(["a.png", "c.png"]);
+  });
+
+  it("送っているあいだは、画像の「×」を押せない", async () => {
+    const server = fakeServer({ access: true, refresh: true });
+    // 返事を待たせて、送っているあいだの表示を確かめる
+    const pending: { done?: () => void } = {};
+    server.override["POST /api/posts"] = (body) =>
+      new Promise((resolve) => {
+        const b = body as { body: string };
+        pending.done = () => resolve(json(201, makePost({ author: YAMADA, body: b.body, mine: true, createdAt: new Date().toISOString() })));
+      });
+    const user = userEvent.setup();
+    renderAt("/");
+
+    await user.type(await screen.findByLabelText("投稿の本文"), "送信中");
+    await pick(user, [png("a.png"), png("b.png")]);
+    await user.click(screen.getByRole("button", { name: "投稿" }));
+
+    expect(screen.getByRole("button", { name: "画像 1 を外す" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "画像 2 を外す" })).toBeDisabled();
+
+    await act(async () => pending.done?.());
+    expect(await screen.findByText("送信中")).toBeInTheDocument();
+    expect(sentImageNames(server.calls)).toEqual(["a.png", "b.png"]);
   });
 
   it("サーバーが画像を断ったら理由を出し、本文と画像は残す", async () => {

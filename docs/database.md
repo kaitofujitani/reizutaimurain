@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)、[機能一覧](features.md) |
-| 更新日 | 2026-12-14 |
+| 更新日 | 2026-12-26 |
 
 ## 1. ER図
 
@@ -237,12 +237,13 @@ LIMIT 20;
 ```sql
 SELECT u.*
 FROM users u
-WHERE u.username ILIKE '%' || :keyword || '%'
+WHERE u.username ILIKE '%' || :escaped_keyword || '%' ESCAPE '\'
 ORDER BY (lower(u.username) = lower(:keyword)) DESC, lower(u.username)
 LIMIT 20;
 ```
 
 - キーワードに含まれる `%` と `_` は、ワイルドカードとして扱われないようにエスケープしてから渡す
+  - （2026-12-26 追記）SQL の例をエスケープした形（`:escaped_keyword` と `ESCAPE '\'`）に直した。`\`・`%`・`_` の前に `\` を付けたものを `:escaped_keyword` に渡す（`UserService.escapeLike`）。並び順の完全一致は、エスケープしないキーワード（`:keyword`）で比べる
 - 前方一致でない部分一致（`'%…%'`）は普通のインデックスが効かない。ユーザーが増えて遅くなったら、PostgreSQL の拡張 `pg_trgm` で `username` に GIN インデックスを付ける
 - 検索結果のフォローボタン（F9-2）のために、自分がフォローしているかも同じ SQL で取る。行ごとに確かめると N+1 問題になる（下の「一覧で1件ごとに SQL を呼ばない」）
 
@@ -250,7 +251,7 @@ LIMIT 20;
 SELECT u.*,
   EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = :current_user_id AND f.followee_id = u.id) AS followed_by_me
 FROM users u
-WHERE u.username ILIKE '%' || :keyword || '%'
+WHERE u.username ILIKE '%' || :escaped_keyword || '%' ESCAPE '\'
 ORDER BY (lower(u.username) = lower(:keyword)) DESC, lower(u.username)
 LIMIT 20;
 ```
