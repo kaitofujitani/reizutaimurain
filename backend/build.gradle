@@ -32,6 +32,8 @@ dependencies {
 	// 画像の保存先（AWS S3）。開発では S3 と同じ使い方ができる RustFS（compose.yaml）につなぐ
 	implementation platform('software.amazon.awssdk:bom:2.61.5')
 	implementation 'software.amazon.awssdk:s3'
+	// aws login（ログインセッション）の鍵を読むため。本物の S3 で確かめるときに使う
+	implementation 'software.amazon.awssdk:signin'
 	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'

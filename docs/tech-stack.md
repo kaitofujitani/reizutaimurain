@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「9. システム構成の概要」） |
-| 更新日 | 2026-12-22 |
+| 更新日 | 2026-12-26 |
 
 **まとめ**
 
@@ -95,7 +95,7 @@ flowchart LR
 | サーバー | Spring Boot | 4.1（4.1.2。`backend/build.gradle`） |
 | サーバー | Gradle | Spring Boot 4.1 のひな形（Spring Initializr）が使う版（9.9。Groovy の書き方） |
 | サーバー | jjwt | 0.13 |
-| サーバー | AWS SDK for Java | 2（2.61.5。S3 の読み書きと署名付き URL。`backend/build.gradle`） |
+| サーバー | AWS SDK for Java | 2（2.61.5。S3 の読み書きと署名付き URL。`aws login` の鍵を読む `signin` も入れる。`backend/build.gradle`） |
 | 開発 | RustFS | 1.1（1.1.0。`backend/compose.yaml`） |
 | データベース | PostgreSQL | 18（開発の Docker・テストの Testcontainers・本番の RDS でそろえる） |
 | AWS | Terraform | 開発を始めるときの最新版を記入する |

@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「9. システム構成の概要」）、[機能一覧](features.md)、[データベース設計書](database.md)、[技術スタック選定書](tech-stack.md)、[インフラ構成書](infra.md) |
-| 更新日 | 2026-12-22 |
+| 更新日 | 2026-12-26 |
 
 画面（React）とサーバー（Spring Boot）のあいだでやりとりする API と、サーバーの作りをまとめた資料です。各機能の決まりごとは、機能ごとの機能定義書（[features/](features.md)）を正とします。
 
@@ -86,6 +86,8 @@ flowchart LR
 - 開発では S3 の代わりに、S3 と同じ使い方ができる **MinIO** を Docker で動かす。AWS の費用がかからず、本物のバケットを汚さない。接続先は環境変数 `S3_ENDPOINT` で切り替える
   - （2026-12-22 追記）MinIO の Docker イメージが Docker Hub から消えて手に入らなくなったため、同じく S3 と同じ使い方ができる **RustFS**（`rustfs/rustfs`）にした。使い方と考え方は MinIO と同じ
   - `./gradlew bootRun` は、`S3_ENDPOINT` が未設定なら RustFS（`http://localhost:9000`）につなぎ、鍵は `compose.yaml` の開発用の値を使う（`build.gradle`）。バケットは起動時に作る。本物の S3 で確かめるときは `S3_ENDPOINT` を空にして起動する（`S3_ENDPOINT= S3_BUCKET=バケット名 ./gradlew bootRun`。鍵は `aws login` などで手元に用意したものを使う）
+    - （2026-12-26 追記）`aws login` のログイン情報を AWS SDK が読むには `software.amazon.awssdk:signin` が要るため、`build.gradle` に入れた。`aws login` しておけば、鍵を環境変数に入れずにそのまま起動できる
+    - （2026-12-26 追記）本物の S3 での確認は、シドニーのバケットで行った（東京は組織のルールで使えないため。[インフラ構成書](infra.md)「2. 構成図」の「リージョンについて」）。そのときは `S3_REGION=ap-southeast-2` も付けて起動する
   - テストは S3 にも RustFS にもつながず、メモリーに保存する偽物（`FakeImageStorage`）を使う。CI に AWS の鍵は要らない
 
 ### 1.5 環境変数
@@ -98,7 +100,7 @@ flowchart LR
 | `DB_USERNAME` | データベースのユーザー名 | 開発用の値 |
 | `DB_PASSWORD` | データベースのパスワード | 開発用の値 |
 | `S3_BUCKET` | 画像を保存するバケット名 | 未設定なら `reizutaimurain-images`（RustFS に起動時に作る） |
-| `S3_REGION` | バケットのリージョン | `ap-northeast-1` |
+| `S3_REGION` | バケットのリージョン | `ap-northeast-1`（本物の S3 で確かめたときはシドニーの `ap-southeast-2`） |
 | `S3_ENDPOINT` | S3 の接続先。未設定なら AWS の S3 | `http://localhost:9000`（RustFS。`./gradlew bootRun` が未設定のとき入れる） |
 | `JWT_SECRET` | アクセストークン（JWT）の署名の鍵。Base64 で32バイト以上。**本番では必ず設定する** | 未設定なら起動のたびに鍵を作る（再起動するとアクセストークンは使えなくなるが、再発行で戻る） |
 
