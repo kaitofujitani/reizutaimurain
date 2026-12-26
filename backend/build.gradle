@@ -55,9 +55,13 @@ tasks.named('bootRun') {
 		systemProperty 'app.s3.access-key', 'reizutaimurain'
 		systemProperty 'app.s3.secret-key', 'reizutaimurain'
 		systemProperty 'app.s3.create-bucket', 'true'
+		// RustFS では、S3_BUCKET を付けなければ開発用のバケット名を使う（本物の S3 では S3_BUCKET が必須）
+		systemProperty 'app.s3.bucket', System.getenv().getOrDefault('S3_BUCKET', 'reizutaimurain-images')
 	}
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// テストでは S3 につながない（FakeImageStorage）が、S3ImageStorage を作るためにバケット名だけ渡す
+	systemProperty 'app.s3.bucket', 'test-bucket'
 }

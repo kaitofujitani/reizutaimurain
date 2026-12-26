@@ -26,12 +26,18 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 public class S3ImageStorage implements ImageStorage {
 
     private static final Logger log = LoggerFactory.getLogger(S3ImageStorage.class);
+    /** バケット名がないときに起動を止める理由 */
+    static final String BUCKET_REQUIRED_MESSAGE = "画像を保存するバケット名がありません。環境変数 S3_BUCKET にバケット名を設定してください";
 
     private final S3Properties properties;
     private final S3Client client;
     private final S3Presigner presigner;
 
     public S3ImageStorage(S3Properties properties) {
+        // バケット名を付け忘れたまま起動しない（既定の名前だと、本物の S3 では他人のバケットに当たって失敗する）
+        if (isBlank(properties.bucket())) {
+            throw new IllegalStateException(BUCKET_REQUIRED_MESSAGE);
+        }
         this.properties = properties;
         Region region = Region.of(properties.region());
         AwsCredentialsProvider credentials = isBlank(properties.accessKey())

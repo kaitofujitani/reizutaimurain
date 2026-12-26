@@ -99,7 +99,7 @@ flowchart LR
 | `DB_URL` | PostgreSQL の接続先（`jdbc:postgresql://…`） | 未設定なら開発用 DB（`localhost:5432`） |
 | `DB_USERNAME` | データベースのユーザー名 | 開発用の値 |
 | `DB_PASSWORD` | データベースのパスワード | 開発用の値 |
-| `S3_BUCKET` | 画像を保存するバケット名 | 未設定なら `reizutaimurain-images`（RustFS に起動時に作る） |
+| `S3_BUCKET` | 画像を保存するバケット名。（2026-12-26 追記）本物の S3 では必須で、未設定なら理由を出して起動しない（既定の名前だと、バケット名は世界で1つなので他人のバケットに当たるため） | 未設定なら `reizutaimurain-images`（RustFS に起動時に作る。`./gradlew bootRun` が入れる） |
 | `S3_REGION` | バケットのリージョン | `ap-northeast-1`（本物の S3 で確かめたときはシドニーの `ap-southeast-2`） |
 | `S3_ENDPOINT` | S3 の接続先。未設定なら AWS の S3 | `http://localhost:9000`（RustFS。`./gradlew bootRun` が未設定のとき入れる） |
 | `JWT_SECRET` | アクセストークン（JWT）の署名の鍵。Base64 で32バイト以上。**本番では必ず設定する** | 未設定なら起動のたびに鍵を作る（再起動するとアクセストークンは使えなくなるが、再発行で戻る） |
