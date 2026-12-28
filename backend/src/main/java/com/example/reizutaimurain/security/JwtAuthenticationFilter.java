@@ -1,5 +1,6 @@
 package com.example.reizutaimurain.security;
 
+import com.example.reizutaimurain.logging.LogFields;
 import com.example.reizutaimurain.service.TokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -7,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -41,6 +43,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContext context = SecurityContextHolder.createEmptyContext();
                     context.setAuthentication(authentication);
                     SecurityContextHolder.setContext(context);
+                    // このあとのログに、だれの操作かを付ける（消すのは RequestLogFilter）
+                    MDC.put(LogFields.USER_ID, String.valueOf(token.userId()));
                 });
         chain.doFilter(request, response);
     }

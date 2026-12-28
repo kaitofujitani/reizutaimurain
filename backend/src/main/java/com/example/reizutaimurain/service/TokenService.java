@@ -82,7 +82,10 @@ public class TokenService {
         int refresh = tokenMapper.deleteExpiredRefreshTokens(now);
         int revoked = tokenMapper.deleteExpiredRevokedAccessTokens(now);
         if (refresh + revoked > 0) {
-            log.info("期限切れのトークンの記録を消しました（リフレッシュトークン {} 件・ログアウト済み {} 件）", refresh, revoked);
+            log.atInfo()
+                    .addKeyValue("refresh_tokens", refresh)
+                    .addKeyValue("revoked_access_tokens", revoked)
+                    .log("期限切れのトークンの記録を消しました");
         }
     }
 

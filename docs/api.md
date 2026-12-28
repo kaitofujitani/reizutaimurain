@@ -63,6 +63,7 @@ flowchart LR
 │   │   ├── entity/                        テーブルの1行を表すクラス（User・Post・PostImage・Comment・Like・Follow）
 │   │   ├── dto/                           API で受け取る内容・返す内容の形
 │   │   ├── security/                      ログイン中のユーザー（LoginUser）と、ログインのときにユーザーを探す処理
+│   │   ├── logging/                       API が呼ばれるたびに1行出すログ（RequestLogFilter）と、ログの項目名（operations.md 2章）
 │   │   ├── validation/                    入力のルールの確認（見た目の1文字で数える文字数など）
 │   │   ├── storage/                       ImageStorage（S3）
 │   │   └── config/                        SecurityConfig（ログイン・CSRF）など
@@ -135,6 +136,7 @@ Controller のコードから、API 仕様書（OpenAPI 3.1 の形式）を **sp
 - SQL には、送られた値を直接埋め込まない。値はプレースホルダーとして渡す（SQL インジェクション対策）。検索のキーワードは `%`・`_` をエスケープしてから渡す
 - `GET` 以外の API では、CSRF 対策のトークンをヘッダーに付けて送る（5章）
 - 他人の投稿・コメントを変えようとしたときは `403` を返す。存在しないものは `404`
+- （2026-12-28 追記）すべての API の応答に、ヘッダー `X-Request-Id`（リクエストごとの番号）を付ける。同じ番号でサーバーのログを探せる（[運用設計書](operations.md)「2. ログの設計」）
 
 ### 2.1 エラーの形
 
