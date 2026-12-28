@@ -61,7 +61,7 @@ public class ImageCleanup {
         try {
             imageStorage.delete(keys);
         } catch (RuntimeException e) {
-            log.warn("cannot delete images {}", keys, e);
+            log.atWarn().addKeyValue("image_keys", keys).setCause(e).log("cannot delete images");
         }
     }
 }
