@@ -65,6 +65,7 @@ flowchart LR
 | MyBatis | データベースの読み書き | SQL を XML ファイルに自分で書き、結果を Java のクラスに詰める。タイムライン・検索など SQL が中心になる処理を、書いた SQL のまま確かめられ、SQL の学習にもなる |
 | Flyway | テーブルの作成・変更の管理 | テーブルの変更を SQL ファイルで順番に残せ、どの環境でも同じ形のデータベースを作れる |
 | AWS SDK for Java | S3 への画像の保存 | AWS 公式のライブラリ |
+| springdoc-openapi | API 仕様書の自動生成（Swagger UI）。2026-12-28 追記 | Spring Boot で OpenAPI の仕様書を作るときの定番。Controller の注釈から作るので、コードと仕様書がずれない（[API設計書](api.md)「1.6」） |
 | Gradle | ビルド | Spring Initializr（Spring Boot のひな形を作る公式ツール）で選べる。Maven でもよい |
 
 ### 3.3 データベース・画像の保存先・管理
@@ -96,6 +97,7 @@ flowchart LR
 | サーバー | Gradle | Spring Boot 4.1 のひな形（Spring Initializr）が使う版（9.9。Groovy の書き方） |
 | サーバー | jjwt | 0.13 |
 | サーバー | AWS SDK for Java | 2（2.61.5。S3 の読み書きと署名付き URL。`aws login` の鍵を読む `signin` も入れる。`backend/build.gradle`） |
+| サーバー | springdoc-openapi | 3.2（3.2.0。Spring Boot 4.1.2 向けの版。最新の 3.3 は Spring Boot 4.2 向けなので使わない。`backend/build.gradle`） |
 | 開発 | RustFS | 1.1（1.1.0。`backend/compose.yaml`） |
 | データベース | PostgreSQL | 18（開発の Docker・テストの Testcontainers・本番の RDS でそろえる） |
 | AWS | Terraform | 開発を始めるときの最新版を記入する |

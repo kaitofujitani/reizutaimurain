@@ -48,6 +48,7 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
   - Cookie を使うので CSRF 対策は有効のまま。サーバーに HTTP セッションは作らない（`STATELESS`）
   - 署名の鍵は環境変数 `JWT_SECRET`。未設定なら起動のたびに作る（開発用）
 - ログイン中のユーザーは `security/LoginUser`（ユーザーの id だけ）。表示名などは必要なときに DB から読む
+- **API 仕様書**は springdoc-openapi が Controller から自動で作る（http://localhost:8080/swagger-ui.html。[API設計書](docs/api.md)「1.6」）。API を足す・変えるときは `@Operation`（「A番号 名前」と説明）と `@ApiResponse`（起きる状態コードと理由）も書く。401・403（CSRF）とエラーの形は `config/OpenApiConfig` がまとめて足す。仕様書のページは開発中だけ出す（`API_DOCS_ENABLED`。`./gradlew bootRun` は `true`、本番は未設定で `404`）
 - **エラー**は Service が `InvalidInputException`（400）・`ForbiddenException`（403。他人の投稿など）・`NotFoundException`（404。文言はそのまま画面に出る）を投げ、`controller/ApiExceptionHandler` で `{ "error": …, "fields": {…} }` の形にそろえる。ログインしていない（401）・CSRF（403）は `SecurityConfig` が同じ形で返す
 - **画像**は `storage/ImageStorage`（本物は `S3ImageStorage`、AWS SDK）で S3 に保存・削除し、表示用の署名付き URL（1時間）を作る。DB（`post_images`）にはオブジェクトキーだけを持つ。形式はファイルの先頭のバイトで決め（`storage/ImageType`）、5MB 超は 413（`service/UploadedImage`）。`./gradlew bootRun` は RustFS（`compose.yaml`）につなぐ設定を `build.gradle` で渡し、`S3_ENDPOINT` を空にすると AWS の S3 につなぐ。S3 への保存は、トランザクションが取り消されたら消し、投稿の削除・古いアイコンはコミットのあとに消す（`service/ImageCleanup`。投稿の画像とアイコンで共通）。アイコン（A18）は `avatars/{ユーザーID}/{ランダムな文字列}` に保存し、返すときは `avatarUrl` を署名付き URL にする（`ImageStorage.urlOrNull`）。一覧の画像は `IN` でまとめて1回で読む
 - **文字数**は見た目の1文字で数える（`validation/TextLength`、`@GraphemeLength`）。そのため文字数を数える列は `text` にする
