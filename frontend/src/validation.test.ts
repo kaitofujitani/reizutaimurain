@@ -1,13 +1,27 @@
-// 入力のルールのテスト（docs/features/f1-auth.md・f3-post.md「4. 入力のルール」）
+// 入力のルールのテスト（docs/features/f1-auth.md・f3-post.md・f4-image.md・f7-profile.md・f9-user-search.md の入力・検索のルール）
 import { describe, expect, it } from "vitest";
 import {
+  IMAGE_MESSAGE,
+  MAX_IMAGE_BYTES,
   charCount,
   isValidPostBody,
+  searchKeyword,
+  validateBio,
   validateDisplayName,
   validateEmail,
+  validateImage,
   validatePassword,
+  validateSearchKeyword,
   validateUsername,
 } from "./validation";
+
+/** 決めた形式と大きさのファイル */
+const imageFile = (type: string, size: number) => {
+  const f = new File([], "a", { type });
+  // 大きなファイルを本当に作らずに、大きさだけを変える
+  Object.defineProperty(f, "size", { value: size });
+  return f;
+};
 
 describe("入力のルール", () => {
   it("文字数は見た目の1文字で数える", () => {
@@ -50,5 +64,25 @@ describe("入力のルール", () => {
     expect(isValidPostBody("あ".repeat(280))).toBe(true);
     expect(isValidPostBody("あ".repeat(281))).toBe(false);
     expect(isValidPostBody("👨‍👩‍👧".repeat(280))).toBe(true);
+  });
+
+  it("検索のキーワードは、前後の空白と先頭の @ を1つ除いて1〜15文字", () => {
+    expect(searchKeyword("  @yama ")).toBe("yama");
+    expect(searchKeyword("ya@ma")).toBe("ya@ma");
+    expect(validateSearchKeyword("")).toBe("@ を除いて1〜15文字で入力してください");
+    expect(validateSearchKeyword("a".repeat(15))).toBeNull();
+    expect(validateSearchKeyword("a".repeat(16))).not.toBeNull();
+  });
+
+  it("自己紹介は空でもよく、160文字まで", () => {
+    expect(validateBio("")).toBeNull();
+    expect(validateBio("あ".repeat(160))).toBeNull();
+    expect(validateBio("あ".repeat(161))).toBe("160文字までで入力してください");
+  });
+
+  it("画像は決めた形式で、ちょうど5MBまで", () => {
+    expect(validateImage(imageFile("image/webp", MAX_IMAGE_BYTES))).toBeNull();
+    expect(validateImage(imageFile("image/png", MAX_IMAGE_BYTES + 1))).toBe(IMAGE_MESSAGE);
+    expect(validateImage(imageFile("image/svg+xml", 1))).toBe(IMAGE_MESSAGE);
   });
 });
