@@ -70,6 +70,18 @@ flowchart TB
 - アプリはリージョンとバケット名を環境変数（`S3_REGION`・`S3_BUCKET`）で受け取り、DB には画像のキーだけを持つ。東京が使えるようになったら、東京にバケットを作り、環境変数を変えるだけで移せる（シドニーに残した画像は自動では移らないので、残すなら `aws s3 sync` でコピーする）
 - 本番を公開するときは、EC2・RDS も S3 と同じリージョンに置く
 
+#### シドニーに決めた理由（2026-12-28 追記）
+
+東京に移す方法を調べたうえで、**シドニーのまま進める**と決めた。
+
+- **東京が使えなかった理由**：AWS アカウントは、新しい登録の形（AWS の「new AWS experience」。2026-11-29 に登録）で作った。この形では、登録したときに使えるリージョン（ホームリージョン）が1つ決まり、ほかのリージョンは AWS が管理する組織のルール（SCP）で止められる。登録した当時、選ばれるのはオハイオ・ストックホルム・シドニーだけで、東京は選べなかった（東京が加わったのは 2026-12-23。それより前のアカウントはそのまま）。ホームリージョンはあとから変えられない
+- **東京にする方法**：アカウントの「高度な機能（advanced features）」を有効にすると組織の管理者になり、SCP に東京を書き足せば使えるようになる（AWS の説明ページより。実際には試していない）。有効化そのものは無料
+- **東京にしなかった理由**：有効化は元に戻せず、月の支出制限（spend limit。今は月 $20 で、超えそうになると AWS が止める）がなくなり、作り直せない。代わりの予算アラート（AWS Budgets）は知らせるだけで止めない。本番では EC2・RDS・ALB・NAT Gateway など、動かしているだけで料金がかかるものを使う予定なので（「8. 費用の目安と注意」）、消し忘れたときに自動で止まる安全装置を残すことを優先した
+- **シドニーで困ること**：機能の違いはない（本物の S3 での確認はシドニーで済んでいる）。日本からは画像の読み込みが東京より少し遅い。本当にサービスとして公開する場合は、利用者の情報を海外に置くことの説明が必要になる（学習用なので今は対象外）
+- **この資料の読み替え**：構成図・表の `ap-northeast-1`（東京）、AZ の `ap-northeast-1a` / `1c` は、シドニーの `ap-southeast-2` と、その AZ（`ap-southeast-2a` / `2b` など）に読み替える
+- **あとで東京に移すとき**：上の「高度な機能」を有効にするか、東京をホームリージョンにした新しいアカウントで作り直す。アプリは環境変数を変えるだけで移せる
+- 参考：[AWS Regions for your projects](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html)、[Activate advanced AWS features](https://docs.aws.amazon.com/accounts/latest/reference/activate-advanced-features.html)、[Managed policies for your organization](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html)
+
 ## 3. ネットワーク
 
 | サブネット | AZ | 置くもの | インターネットから |
