@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -166,6 +167,13 @@ class PostControllerTest extends ControllerUnitTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("画面を読み込み直してください"));
         verifyNoInteractions(postService);
+    }
+
+    @Test
+    void 対応していないメソッドは405() throws Exception {
+        mockMvc.perform(put("/api/posts/10").with(me()).with(csrf()))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error").value("この操作はできません"));
     }
 
     @Test

@@ -128,11 +128,12 @@ class UserServiceTest {
             verifyNoInteractions(userMapper);
         }
 
-        @Test
-        void キーワードは15文字まで探せる() {
-            userService.search(ME, "123456789012345", 1);
+        @ParameterizedTest
+        @ValueSource(strings = {"1", "123456789012345"})
+        void キーワードは1文字から15文字まで探せる(String q) {
+            userService.search(ME, q, 1);
 
-            verify(userMapper).search("123456789012345", "123456789012345", ME, 21, 0);
+            verify(userMapper).search(q, q, ME, 21, 0);
         }
 
         @Test
@@ -144,6 +145,20 @@ class UserServiceTest {
         void LIKEの特別な文字はエスケープする() {
             assertThat(UserService.escapeLike("a_b%c\\d")).isEqualTo("a\\_b\\%c\\\\d");
         }
+    }
+
+    @Test
+    void 変えるあいだにユーザーが消えていたら_見つからないと伝えて何も保存しない() {
+        when(userMapper.findById(ME)).thenReturn(Optional.empty());
+        when(userMapper.findByIdForUpdate(ME)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.updateProfile(ME, new UpdateProfileRequest("名前", null)))
+                .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> userService.updateAvatar(ME, new MockMultipartFile("image", PNG)))
+                .isInstanceOf(NotFoundException.class);
+
+        verify(userMapper, never()).updateProfile(anyLong(), any(), any());
+        verifyNoInteractions(imageStorage);
     }
 
     @Nested

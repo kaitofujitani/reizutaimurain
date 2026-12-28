@@ -115,6 +115,12 @@ describe("エラー", () => {
     expect(error).toMatchObject({ status: 400, message: "入力に誤りがあります", fields: { bio: "長すぎます" } });
   });
 
+  it("理由の付いていない 400 番台は、決まった文言にする", async () => {
+    fetchMock.mockResolvedValue(json(400, {}));
+
+    expect(await failure(request("GET", "/api/me"))).toMatchObject({ status: 400, message: "エラーが起きました" });
+  });
+
   it("サーバーにつながらなければ、status 0 と通信の失敗の文言", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
