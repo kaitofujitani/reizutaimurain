@@ -7,6 +7,7 @@ import com.example.reizutaimurain.entity.User;
 import com.example.reizutaimurain.repository.UserMapper;
 import com.example.reizutaimurain.security.LoginUser;
 import com.example.reizutaimurain.storage.ImageStorage;
+import com.example.reizutaimurain.validation.TextLength;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,7 +60,7 @@ public class AuthService {
 
         User user = new User();
         user.setUsername(request.username());
-        user.setDisplayName(request.displayName().strip());
+        user.setDisplayName(TextLength.strip(request.displayName()));
         user.setEmail(request.email());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         try {

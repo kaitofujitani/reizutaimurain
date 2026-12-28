@@ -49,6 +49,18 @@ class TextLengthTest {
         assertThat(TextLength.isBlank(text)).isFalse();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"山田 太郎", "  山田 太郎\n", "\u00A0山田 太郎\u3000", "\uFEFF山田 太郎\uFEFF"})
+    void 前後の空白だけを取り除き_間の空白は残す(String text) {
+        assertThat(TextLength.strip(text)).isEqualTo("山田 太郎");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\u00A0\u3000\uFEFF"})
+    void 空白だけなら取り除くと空になる(String text) {
+        assertThat(TextLength.strip(text)).isEmpty();
+    }
+
     @Test
     void 改行はLFにそろえ_ほかの文字は変えない() {
         assertThat(TextLength.normalizeNewlines(" 1行目\r\n2行目\r3行目\n4行目 "))
