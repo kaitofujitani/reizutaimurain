@@ -23,6 +23,8 @@ import com.example.reizutaimurain.dto.UserSummaryResponse;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -85,6 +87,17 @@ class UserControllerTest extends ControllerUnitTest {
                 .andExpect(jsonPath("$.error").value("入力に誤りがあります"))
                 .andExpect(jsonPath("$.fields.displayName").value("1〜50文字で入力してください"))
                 .andExpect(jsonPath("$.fields.bio").value("160文字までで入力してください"));
+        verifyNoInteractions(userService);
+    }
+
+    @ParameterizedTest
+    // NBSP・BOM・全角スペースと NBSP
+    @ValueSource(strings = {"\u00A0", "\uFEFF", "\u3000\u00A0"})
+    void A17_見た目が空の表示名は400で_変えない(String displayName) throws Exception {
+        mockMvc.perform(patch("/api/me/profile").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"displayName\": \"%s\"}".formatted(displayName)).with(me()).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.displayName").value("1〜50文字で入力してください"));
         verifyNoInteractions(userService);
     }
 

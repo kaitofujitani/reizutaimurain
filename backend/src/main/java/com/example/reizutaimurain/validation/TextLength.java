@@ -17,8 +17,25 @@ public final class TextLength {
      * Java の isBlank() は NBSP を空白と見なさないので使わない
      */
     public static boolean isBlank(String text) {
-        return text.codePoints().allMatch(cp ->
-                Character.isWhitespace(cp) || Character.isSpaceChar(cp) || cp == ZERO_WIDTH_NO_BREAK_SPACE);
+        return text.codePoints().allMatch(TextLength::isSpace);
+    }
+
+    /** 前後の空白と改行を取り除く。空白の基準は isBlank と同じ（Java の strip() は NBSP などを残すので使わない） */
+    public static String strip(String text) {
+        int start = 0;
+        int end = text.length();
+        // 空白はどれも char 1つ分なので、1つずつ見てよい
+        while (start < end && isSpace(text.charAt(start))) {
+            start++;
+        }
+        while (start < end && isSpace(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(start, end);
+    }
+
+    private static boolean isSpace(int codePoint) {
+        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint) || codePoint == ZERO_WIDTH_NO_BREAK_SPACE;
     }
 
     /**

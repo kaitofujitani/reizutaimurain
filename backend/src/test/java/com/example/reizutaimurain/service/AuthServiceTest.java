@@ -37,7 +37,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
-    private static final SignupRequest SIGNUP = new SignupRequest("yamada", " 山田 ", "yamada@example.com", "password123");
+    private static final SignupRequest SIGNUP = new SignupRequest("yamada", " 山田\u00A0", "yamada@example.com", "password123");
 
     @Mock
     private UserMapper userMapper;

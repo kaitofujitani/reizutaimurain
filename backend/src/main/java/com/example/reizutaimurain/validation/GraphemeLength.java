@@ -48,7 +48,7 @@ public @interface GraphemeLength {
             if (value == null && nullable) {
                 return true;
             }
-            int length = value == null ? 0 : TextLength.graphemes(value.strip());
+            int length = value == null ? 0 : TextLength.graphemes(TextLength.strip(value));
             return length >= min && length <= max;
         }
     }

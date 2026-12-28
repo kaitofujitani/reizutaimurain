@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -67,6 +69,17 @@ class AuthControllerTest extends ControllerUnitTest {
                 .andExpect(jsonPath("$.fields.displayName").value("1〜50文字で入力してください"))
                 .andExpect(jsonPath("$.fields.email").value("メールアドレスの形で入力してください"))
                 .andExpect(jsonPath("$.fields.password").value("8文字以上で入力してください"));
+        verifyNoInteractions(authService);
+    }
+
+    @ParameterizedTest
+    // NBSP・BOM・全角スペースと NBSP
+    @ValueSource(strings = {"\u00A0", "\uFEFF", "\u3000\u00A0"})
+    void A1_見た目が空の表示名は400で_登録しない(String displayName) throws Exception {
+        mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content(SIGNUP.replace("山田", displayName)).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.displayName").value("1〜50文字で入力してください"));
         verifyNoInteractions(authService);
     }
 

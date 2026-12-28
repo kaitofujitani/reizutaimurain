@@ -89,7 +89,7 @@ public class UserService {
      * キーワードが空・15文字を超える、page が1未満なら 400（docs/features/f9-user-search.md「4. 検索のルール」）
      */
     public SearchPageResponse search(long userId, String q, int page) {
-        String keyword = q == null ? "" : q.strip();
+        String keyword = q == null ? "" : TextLength.strip(q);
         if (keyword.startsWith("@")) {
             keyword = keyword.substring(1);
         }
@@ -120,11 +120,11 @@ public class UserService {
     public MeResponse updateProfile(long userId, UpdateProfileRequest request) {
         User user = userMapper.findById(userId).orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
         if (request.displayName() != null) {
-            user.setDisplayName(request.displayName().strip());
+            user.setDisplayName(TextLength.strip(request.displayName()));
         }
         if (request.bio() != null) {
-            String bio = TextLength.normalizeNewlines(request.bio()).strip();
-            user.setBio(TextLength.isBlank(bio) ? null : bio);
+            String bio = TextLength.strip(TextLength.normalizeNewlines(request.bio()));
+            user.setBio(bio.isEmpty() ? null : bio);
         }
         userMapper.updateProfile(userId, user.getDisplayName(), user.getBio());
         return me(user);

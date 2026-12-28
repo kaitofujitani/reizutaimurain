@@ -98,7 +98,7 @@ class UserServiceTest {
     class 検索する {
 
         @ParameterizedTest
-        @ValueSource(strings = {"yama", "@yama", "  @yama  "})
+        @ValueSource(strings = {"yama", "@yama", "  @yama  ", "\u00A0@yama\u00A0"})
         void 前後の空白と先頭のアットマークを除いて探す(String q) {
             when(userMapper.search("yama", "yama", ME, 21, 0)).thenReturn(users(1));
 
@@ -153,7 +153,7 @@ class UserServiceTest {
         void 前後の空白を除いて保存する() {
             when(userMapper.findById(ME)).thenReturn(Optional.of(me()));
 
-            MeResponse response = userService.updateProfile(ME, new UpdateProfileRequest("  新しい名前 ", " 1行目\r\n2行目 "));
+            MeResponse response = userService.updateProfile(ME, new UpdateProfileRequest(" \u00A0新しい名前 ", " 1行目\r\n2行目\u00A0"));
 
             verify(userMapper).updateProfile(ME, "新しい名前", "1行目\n2行目");
             assertThat(response.displayName()).isEqualTo("新しい名前");
