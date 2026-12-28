@@ -53,6 +53,10 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 - **画像**は `storage/ImageStorage`（本物は `S3ImageStorage`、AWS SDK）で S3 に保存・削除し、表示用の署名付き URL（1時間）を作る。DB（`post_images`）にはオブジェクトキーだけを持つ。形式はファイルの先頭のバイトで決め（`storage/ImageType`）、5MB 超は 413（`service/UploadedImage`）。`./gradlew bootRun` は RustFS（`compose.yaml`）につなぐ設定を `build.gradle` で渡し、`S3_ENDPOINT` を空にすると AWS の S3 につなぐ。S3 への保存は、トランザクションが取り消されたら消し、投稿の削除・古いアイコンはコミットのあとに消す（`service/ImageCleanup`。投稿の画像とアイコンで共通）。アイコン（A18）は `avatars/{ユーザーID}/{ランダムな文字列}` に保存し、返すときは `avatarUrl` を署名付き URL にする（`ImageStorage.urlOrNull`）。一覧の画像は `IN` でまとめて1回で読む
 - **文字数**は見た目の1文字で数える（`validation/TextLength`、`@GraphemeLength`）。そのため文字数を数える列は `text` にする
 - **テスト**は本物の PostgreSQL（Testcontainers）で動かす。API は MockMvc（`controller/Browser` が Cookie と CSRF のトークンを扱う）、Cookie の属性だけは本物のサーバーで確かめる（`CookieAttributesTest`）。画像の保存先は、テストでは S3 につながない `FakeImageStorage`（`TestcontainersConfiguration` で差し替え）。期限切れのアクセストークンは `JwtTokenProvider.createAccessToken(userId, 発行日時)` で作り、リフレッシュトークンの期限切れは DB の `expires_at` を書き換えて再現する
+- **層ごとの単体テスト**：機能を足すときは、上の API のテスト（`*ApiTest`）に加えて、変えた層のテストも書く
+  - Service（`service/*ServiceTest`）：Repository などを Mockito のモックにし、権限・分岐だけを確かめる。Spring も Docker も使わない
+  - Controller（`controller/*ControllerTest`。土台は `ControllerUnitTest`）：`@WebMvcTest` で Service をモックにし、URL・受け取る値・状態コード・JSON を確かめる
+  - Mapper（`repository/*MapperTest`。土台は `MapperTest`）：`@MybatisTest` で SQL を使い捨ての PostgreSQL に流す。H2 は使わない（`ON CONFLICT` などの動きが本番と変わるため）。テストごとに取り消されるので、データは残らない
 
 画面（`frontend/src/`）は React・TypeScript・Material UI・React Router で作る（[API設計書](docs/api.md)「1.3」）。
 

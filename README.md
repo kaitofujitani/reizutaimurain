@@ -127,6 +127,8 @@ docker compose up -d --wait   # 開発用の PostgreSQL（5432）と、S3 の代
 
 - 動いているかは `curl -i localhost:8080/api/me` で確かめます（ログインしていないので `401` が返れば正常）
 - テストは `./gradlew test` です。本物の PostgreSQL を Docker で動かしてテストするので、Docker Desktop を起動しておいてください
+- テストの DB は、テストのたびに作って捨てる専用のものです。開発用の DB のデータは変わりません
+- Service と Controller の単体テストだけなら、Docker なしで動きます（`./gradlew test --tests '*ServiceTest' --tests '*ControllerTest'`）
 - DB の接続先は環境変数 `DB_URL`・`DB_USERNAME`・`DB_PASSWORD` で変えられます。未設定なら開発用の DB につなぎます
 - 画像は、`./gradlew bootRun` では RustFS に保存します（AWS の鍵も費用も要りません）。本物の S3 につなぐときは `S3_ENDPOINT` を空にし、`S3_BUCKET` にバケット名、`S3_REGION` にリージョン（確かめたバケットはシドニーの `ap-southeast-2`）を入れて起動します。本物の S3 では `S3_BUCKET` が必須で、付け忘れると理由を出して起動しません（バケット名は世界で1つなので、既定の名前だと他人のバケットに当たるため）。AWS の鍵は `aws login` でログインしておけば、そのまま使われます（[API設計書](docs/api.md)「1.4」「1.5」）。テストは S3 につながない偽物を使います
 - 使える API は [API設計書](docs/api.md) の A1〜A4（登録・ログイン・ログアウト・ログイン中のユーザー）、A5（タイムライン）、A6（投稿。画像は4枚まで）、A7〜A9（投稿の取得・編集・削除）、A10〜A12（コメントの一覧・コメント・削除）、A13・A14（いいね・取り消し）、A15・A16（プロフィール・ユーザーの投稿）、A17（表示名・自己紹介の変更）、A18（アイコンの変更）、A19〜A22（フォロー・解除・フォロー中とフォロワーの一覧）、A23（ユーザー検索）、A24（トークンの再発行）です
