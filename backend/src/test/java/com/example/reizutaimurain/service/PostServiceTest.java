@@ -101,11 +101,12 @@ class PostServiceTest {
             verify(imageStorage, never()).put(any(), any(), any());
         }
 
-        @Test
-        void 本文は280文字まで保存できる() {
+        @ParameterizedTest
+        @ValueSource(ints = {1, 280})
+        void 本文は1文字から280文字まで保存できる(int length) {
             savable();
 
-            postService.create(ME, "あ".repeat(280), List.of());
+            postService.create(ME, "あ".repeat(length), List.of());
 
             verify(postMapper).insert(any());
         }

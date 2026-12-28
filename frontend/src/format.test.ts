@@ -12,6 +12,17 @@ describe("投稿日時の表示", () => {
     expect(relativeTime(before(3 * 3600), now)).toBe("3時間前");
   });
 
+  it.each([
+    [59, "たった今"],
+    [60, "1分前"],
+    [59 * 60 + 59, "59分前"],
+    [60 * 60, "1時間前"],
+    [24 * 60 * 60 - 1, "23時間前"],
+    [24 * 60 * 60, "12月15日"],
+  ])("境目の %i 秒前は「%s」", (seconds, expected) => {
+    expect(relativeTime(before(seconds), now)).toBe(expected);
+  });
+
   it("1日以上前は日付、去年以前は年も出す", () => {
     expect(relativeTime("2026-12-11T10:00:00+09:00", now)).toBe("12月11日");
     expect(relativeTime("2025-12-11T10:00:00+09:00", now)).toBe("2025年12月11日");
