@@ -64,6 +64,7 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 - 一覧は 20件ずつで、続きは API が返す `nextCursor` を `?cursor=` に付けて読む（バックエンドは `service/Cursor`。投稿は新しい順、コメントは古い順。OFFSET は使わない）。ユーザー検索（A23）だけは並び順が日時ではないので `?page=` の番号で読む（API設計書「A23」）。`%`・`_` は `UserService.escapeLike` でエスケープしてから LIKE に渡す
 - 入力のルールは `validation.ts`（サーバーと同じルール。重複はサーバーだけが確かめる）
 - テストは Vitest と Testing Library で、`fetch` を偽のサーバーに差し替えて画面の動きを確かめる（`App.test.tsx`）
+- 部品ごとの単体テストは、部品と同じ場所の `*.test.tsx` に書く。API を呼ぶ部品は `vi.mock("../api/…")` でモックにし、データは `test/factories.ts`、リンクや画面の移動がある部品は `test/render.tsx` の `renderInRouter` を使う。CSRF・再発行・エラーの扱いは `api/client.test.ts` で確かめる
 
 ## Git 運用ルール（厳守）
 
