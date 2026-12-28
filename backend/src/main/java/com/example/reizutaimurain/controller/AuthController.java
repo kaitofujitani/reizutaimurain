@@ -1,5 +1,6 @@
 package com.example.reizutaimurain.controller;
 
+import com.example.reizutaimurain.config.OpenApiConfig;
 import com.example.reizutaimurain.dto.ErrorResponse;
 import com.example.reizutaimurain.dto.LoginRequest;
 import com.example.reizutaimurain.dto.MeResponse;
@@ -8,6 +9,9 @@ import com.example.reizutaimurain.security.AuthCookies;
 import com.example.reizutaimurain.security.LoginUser;
 import com.example.reizutaimurain.service.AuthService;
 import com.example.reizutaimurain.service.TokenService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -26,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
  * A1 ユーザー登録・A2 ログイン・A3 ログアウト・A24 トークンの再発行（docs/api.md）。
  * トークンは HttpOnly の Cookie で渡す（画面の JavaScript からは読めない）
  */
+@Tag(name = OpenApiConfig.TAG_AUTH)
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -44,6 +49,11 @@ public class AuthController {
     }
 
     /** A1：登録して、そのままログインした状態にする */
+    @Operation(summary = "A1 ユーザー登録する",
+            description = "登録して、そのままログインした状態にする（トークンを Cookie で渡す）。返す内容は A4 と同じ")
+    @ApiResponse(responseCode = "201", description = "登録した")
+    @ApiResponse(responseCode = "400", description = "入力のルール違反（fields に欄ごとの理由）")
+    @ApiResponse(responseCode = "409", description = "ユーザー名・メールアドレスがすでに使われている（fields に「すでに使われています」）")
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public MeResponse signup(@Valid @RequestBody SignupRequest body, HttpServletRequest request, HttpServletResponse response) {
@@ -52,6 +62,10 @@ public class AuthController {
     }
 
     /** A2：メールアドレスとパスワードが合えばログインした状態にする。違えば ApiExceptionHandler が 401 を返す */
+    @Operation(summary = "A2 ログインする",
+            description = "正しければトークンを Cookie で渡す。この画面でほかの API を試すときは、先にこれを実行する")
+    @ApiResponse(responseCode = "200", description = "ログインした")
+    @ApiResponse(responseCode = "401", description = "メールアドレスまたはパスワードが違う（どちらが違うかは教えない）")
     @PostMapping("/login")
     public MeResponse login(@RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
         Authentication authentication = authService.login(body);
@@ -62,6 +76,10 @@ public class AuthController {
      * A24：リフレッシュトークンで2つのトークンを作り直す。画面は API が 401 を返したときに呼び、成功したら元の API を呼び直す。
      * リフレッシュトークンがない・期限切れ・使用済みなら 401（画面はログイン画面へ移る）
      */
+    @Operation(summary = "A24 トークンを再発行する",
+            description = "Cookie のリフレッシュトークンで、2つのトークンを作り直す。画面はほかの API が 401 を返したときに呼ぶ")
+    @ApiResponse(responseCode = "204", description = "作り直した")
+    @ApiResponse(responseCode = "401", description = "リフレッシュトークンがない・期限切れ・使用済み（Cookie も消す）")
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(HttpServletRequest request, HttpServletResponse response) {
         String refreshToken = authCookies.read(request, AuthCookies.REFRESH_TOKEN).orElse(null);
@@ -80,6 +98,8 @@ public class AuthController {
      * A3：ログアウト。リフレッシュトークンを消し、アクセストークンを期限まで使えないように記録して、Cookie も消す。
      * トークンの期限が切れていても成功として扱う
      */
+    @Operation(summary = "A3 ログアウトする", description = "トークンを使えなくして、Cookie を消す。トークンの期限が切れていても成功する")
+    @ApiResponse(responseCode = "204", description = "ログアウトした")
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpServletRequest request, HttpServletResponse response) {

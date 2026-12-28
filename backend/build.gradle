@@ -34,6 +34,9 @@ dependencies {
 	implementation 'software.amazon.awssdk:s3'
 	// aws login（ログインセッション）の鍵を読むため。本物の S3 で確かめるときに使う
 	implementation 'software.amazon.awssdk:signin'
+	// API 仕様書（OpenAPI）を Controller から自動で作り、Swagger UI で見せる。3.2.0 は Spring Boot 4.1.2 向けの版。
+	// 仕様書のページは開発中だけ出す（application.properties の API_DOCS_ENABLED）
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
 	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
@@ -49,6 +52,9 @@ dependencies {
 // 本物の S3 で確かめるときは、S3_ENDPOINT を空にして起動する（S3_ENDPOINT= S3_BUCKET=バケット名 ./gradlew bootRun）。
 // そのときの鍵はコードに置かず、aws login などで手元に用意したものを AWS SDK が読む
 tasks.named('bootRun') {
+	// 開発中は API 仕様書（http://localhost:8080/swagger-ui.html）を出す。本番は既定で出さない
+	systemProperty 'springdoc.api-docs.enabled', System.getenv().getOrDefault('API_DOCS_ENABLED', 'true')
+	systemProperty 'springdoc.swagger-ui.enabled', System.getenv().getOrDefault('API_DOCS_ENABLED', 'true')
 	def endpoint = System.getenv().getOrDefault('S3_ENDPOINT', 'http://localhost:9000')
 	systemProperty 'app.s3.endpoint', endpoint
 	if (endpoint) {

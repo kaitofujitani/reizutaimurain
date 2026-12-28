@@ -103,8 +103,24 @@ flowchart LR
 | `S3_REGION` | バケットのリージョン | `ap-northeast-1`（本物の S3 で確かめたときはシドニーの `ap-southeast-2`） |
 | `S3_ENDPOINT` | S3 の接続先。未設定なら AWS の S3 | `http://localhost:9000`（RustFS。`./gradlew bootRun` が未設定のとき入れる） |
 | `JWT_SECRET` | アクセストークン（JWT）の署名の鍵。Base64 で32バイト以上。**本番では必ず設定する** | 未設定なら起動のたびに鍵を作る（再起動するとアクセストークンは使えなくなるが、再発行で戻る） |
+| `API_DOCS_ENABLED` | （2026-12-28 追記）API 仕様書のページ（1.6）を出すか。未設定なら出さない（本番は設定しない） | `true`（`./gradlew bootRun` が未設定のとき入れる） |
 
 - AWS のアクセスキーは環境変数に置かない。本番は EC2 の IAM ロールの権限を使う。開発の RustFS（当初の予定は MinIO）の鍵は `compose.yaml` の開発用の値を使う
+
+### 1.6 API 仕様書の自動生成（Swagger。2026-12-28 追記）
+
+Controller のコードから、API 仕様書（OpenAPI 3.1 の形式）を **springdoc-openapi** で自動で作る。コードを直すと仕様書も変わるので、手で書き直す必要がない。
+
+| 見る場所 | 内容 |
+|---|---|
+| http://localhost:8080/swagger-ui.html | 画面（Swagger UI）。API の一覧・送る内容・返す内容を見られ、その場で試せる |
+| http://localhost:8080/v3/api-docs | 機械が読む仕様書（JSON） |
+
+- **この資料との分担**：この資料（API設計書）は「どう作るかを決めた設計」で、考え方・決まりごと・処理の順番などを書く。Swagger は「今のコードから作った最新の仕様書」で、URL・送る値・返す形・状態コードを正確に示す。食い違ったら、どちらを正とするかを決めてそろえる（スキル `/quality-review` の観点 1）
+- **開発中だけ出す**：本番では出さない。API の一覧を外に見せず、試しに呼べる入口を増やさないため。`API_DOCS_ENABLED`（1.5）が未設定なら出さず、`./gradlew bootRun` は `true` にする（`build.gradle`）。出さないときは `404`
+- **ログインと CSRF**：仕様書のページは、ログインしていなくても見られる（`/api/` で始まらないので、`SecurityConfig` の対象外）。画面から試すときは、A4 を実行して CSRF の Cookie を受け取り、A2 でログインすると、ほかの API も試せる。GET 以外では、Swagger UI が Cookie `XSRF-TOKEN` の値をヘッダー `X-XSRF-TOKEN` に付けて送る（`springdoc.swagger-ui.csrf.enabled`）
+- **書き方**：各 API には `@Operation` で番号付きの名前（例：「A6 投稿する」）と説明を、`@ApiResponse` で起きる状態コードと理由を書く。まとまり（タグ）は番号順に並べる（`config/OpenApiConfig`）。401（ログインが要る API）・403（GET 以外の CSRF）は、`OpenApiConfig` が全部の API にまとめて書き足し、エラーの返事はすべて 2.1 の形（`ErrorResponse`）にする
+- **テスト**：`ApiDocsTest` で、A1〜A24 が全部載っていること、ログインなしで見られること、出さない設定では `404` になることを確かめる
 
 ---
 
