@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)、[機能一覧](features.md) |
-| 更新日 | 2026-12-26 |
+| 更新日 | 2026-12-30 |
 
 ## 1. ER図
 
@@ -209,11 +209,20 @@ SELECT
   p.*,
   (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count,
   (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id)    AS likes_count,
-  EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = :current_user_id) AS liked_by_me
+  (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id AND l.user_id = :current_user_id) > 0 AS liked_by_me
 FROM posts p
 ORDER BY p.created_at DESC
 LIMIT 20;
 ```
+
+（2026-12-30 追記）`liked_by_me` は、はじめ `EXISTS (…)` と書いていたが、`COUNT(*) > 0` に変えた。結果は同じだが、`EXISTS` だと PostgreSQL が「多くの投稿を調べる」と見積もって `likes` を全件読み、いいねの総数に比例して遅くなっていた。`COUNT` なら、表示する投稿の分だけを `(post_id, user_id)` のインデックスで調べる。ほかの案との比較（投稿5万件・いいね20万件での「すべて」タブの SQL の時間）は次のとおり。
+
+| 案 | 時間 | 判断 |
+|---|---|---|
+| `EXISTS`（元の形） | 約4.9ms | `likes` を全件読む |
+| **`COUNT(*) > 0`** | 約1.0ms | 採用。インデックスを増やさずに済む |
+| `EXISTS` のまま、`likes (user_id, post_id)` のインデックスを足す | 約1.1ms | 速さは同じだが、いいねのたびに書き込むインデックスが増える |
+| 表示する20件を先に選んでから、件数などを調べる | 約1.1ms（使い回しの計画では約4.9ms） | SQL を使い回すときの計画（generic plan）では、全件読みに戻る |
 
 投稿数が増えて遅くなったら、posts に `comments_count` / `likes_count` カラムを追加して、作成・削除のたびに増減させる方式（カウンターキャッシュ）を検討する。フォロー数・フォロワー数も同じく、まずは集計で求める。
 
