@@ -20,6 +20,7 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 | テストとビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
 | 画面を起動（5173） | `frontend/` で `npm run dev`。`/api` は Vite が 8080 に転送する（`vite.config.ts`） |
 | 画面の lint・テスト・ビルド | `frontend/` で `npm run lint`（oxlint）・`npm test`（Vitest）・`npm run build`（CI の `.github/workflows/frontend.yml` と同じ） |
+| パフォーマンステスト（k6） | リポジトリの一番上で `./performance/run.sh <smoke\|load\|stress\|login\|browser>`。必要なときだけ手元で動かす（CI には入れない）。専用の DB `reizutaimurain_perf` を作って消すので、開発用の DB は変わらない。8080（browser は 5173 も）が空いていること。型の確認は `performance/` で `npm run typecheck`。やり方・基準・結果は [テスト計画書](docs/testing.md)「6」 |
 
 - 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432・S3 の代わり（RustFS）9000** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.codex/hooks/guard-ports.sh` が止める
 - 開発用サーバーのポートは固定する。使われていても別のポートで起動しない。使っているプロセスを表示してから止め、決まったポートで起動し、止めたものはユーザーに伝える
@@ -98,3 +99,4 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 - クラウドのものを作る・変える・消す操作は、ユーザーの確認を得てから行う。
 - README は機能ができるたびに更新する（最後にまとめない）。
 - 品質のレビューの観点と手順は、スキル `/quality-review`（[.agents/skills/quality-review/SKILL.md](.agents/skills/quality-review/SKILL.md)）にまとめてある。資料と実装が食い違ったときにどちらを正とするかの基準もここにある。
+- パフォーマンステスト（k6）の動かし方・結果の見方・直す場所は、スキル `/performance-test`（[.agents/skills/performance-test/SKILL.md](.agents/skills/performance-test/SKILL.md)）にまとめてある。まずこれを読み、`performance/` のコードを全部読み直さない。測定はユーザーが頼んだときだけ行い、自動では動かさない。

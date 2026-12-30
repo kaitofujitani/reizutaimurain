@@ -88,6 +88,7 @@ flowchart LR
 ├── mock/          プロトタイプ（HTML・CSS・JavaScript だけで動く画面の見本）
 ├── frontend/      画面（React + TypeScript + Vite + Material UI）
 ├── backend/       サーバー（Java + Spring Boot）と開発用 DB の設定（compose.yaml）
+├── performance/   パフォーマンステスト（k6）
 ├── infra/         AWS の環境を作る Terraform ※これから作る
 ├── docs/          要件定義書・設計資料
 │   └── features/  機能ごとの機能定義書（F1〜F9）
@@ -190,7 +191,20 @@ Claude Code から Chrome を操作して、画面の動き・コンソールの
 
 テストは、サーバーが378件、画面が151件あります（2026-12-28 時点）。コードを変えた PR では、変えた側のテストを GitHub Actions が自動で実行します。ブラウザを使った通しの確認は自動化しておらず、実際に画面を操作して確かめています。
 
-テストの選び方や手順は [テスト計画書](docs/testing.md) に書いています。
+### パフォーマンステスト
+
+速さは [k6](https://k6.io/) で測ります。毎回自動では動かさず、必要なときに手元で実行します。
+
+```sh
+brew install k6                 # 初回だけ
+./performance/run.sh load       # smoke・load・stress・login・browser から選ぶ
+```
+
+投稿5万件などのデータを入れた専用の DB を作り、測り終わったら DB ごと消します。開発用のデータは変わりません。先に Docker Desktop を起動し、開発用のサーバー（8080・5173）は止めておいてください。結果は `performance/reports/` に HTML で出ます。
+
+2026-12-30 の測定では、すべての基準を満たしました（20人が同時に使ったとき、読み取りの95%が25ms以内。手元の PC での値です）。Claude Code と Codex では、スキル `/performance-test`（「負荷試験して」）でも動かせます。
+
+テストの選び方や手順、パフォーマンステストの結果は [テスト計画書](docs/testing.md) に書いています。
 
 ## 運用の設計
 
@@ -217,7 +231,7 @@ Claude Code から Chrome を操作して、画面の動き・コンソールの
 | [データベース設計書](docs/database.md) | ER図、テーブル定義、タイムライン・検索の取り出し方 |
 | [技術スタック選定書](docs/tech-stack.md) | 使う技術と選んだ理由、比べた候補 |
 | [インフラ構成書](docs/infra.md) | AWS の構成図、ネットワーク、主な設定、費用の注意 |
-| [テスト計画書](docs/testing.md) | テストの種類、テストケースの出し方、作りながらテストする進め方 |
+| [テスト計画書](docs/testing.md) | テストの種類、テストケースの出し方、作りながらテストする進め方、パフォーマンステストのやり方と結果 |
 | [API設計書](docs/api.md) | API の一覧と詳細、ログインの仕組み、環境変数、フォルダ構成 |
 | [運用設計書](docs/operations.md) | ログの設計、監視項目としきい値、障害対応フロー |
 | [理解度チェックの回答](docs/study-answers.md) | 学習課題（上級編・36問）の回答 |

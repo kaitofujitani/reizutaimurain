@@ -26,6 +26,8 @@ description: このリポジトリの品質をレビューする。要件定義�
 | 画面 | `cd frontend && npm run lint && npm test && npm run build` | lint（oxlint、警告も失敗）・テスト（Vitest・Testing Library）・型チェックとビルド（`tsc -b` と Vite）。CI は `.github/workflows/frontend.yml` |
 | 実際の画面 | スキル `/dev-up` で起動し、Chrome DevTools MCP で操作する | 機能定義書の「ユースケース」の手順どおりに動くか。画面幅 375px で横にはみ出さないか |
 
+**パフォーマンステスト（k6）は、ここでは動かさない。** 時間がかかり、PC に負荷もかけるため。SQL・索引・一覧の API が変わっていたら、報告の最後で「スキル `/performance-test` で測りますか？」と提案し、頼まれたときだけ動かす。
+
 lint の指摘を無効化のコメントで黙らせるのは、ほかに方法がないときだけにし、理由をコメントで残す。
 
 ## 観点
