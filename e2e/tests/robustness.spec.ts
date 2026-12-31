@@ -28,6 +28,8 @@ test("R2 別のタブでログアウトすると、もとのタブで操作し�
 test("R3 通信に失敗しても書いた本文は消えず、つながったら投稿できる", async ({ newUser }) => {
   const { page, username } = await newUser("電波の悪い人");
   const body = `あとで送れた投稿 ${username}`;
+  // 投稿フォームは、ログイン中のユーザーを読み終わると出る。その前に通信を切ると、フォームが出ないままになる
+  await expect(page.getByLabel("投稿の本文")).toBeVisible();
   await page.context().setOffline(true);
   await page.getByLabel("投稿の本文").fill(body);
   await page.getByRole("button", { name: "投稿", exact: true }).click();
