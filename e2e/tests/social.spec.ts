@@ -1,5 +1,5 @@
 // F5 コメント・F6 いいね・F7 プロフィール・F8 フォロー・F9 検索（受け入れ基準 T10・T11・T14〜T18・T24）
-import { createPost, expect, openPost, postCard, test, type User } from "../support/fixtures.ts";
+import { createPost, expect, openPost, postCard, test, waitForSave, type User } from "../support/fixtures.ts";
 import { png } from "../support/images.ts";
 
 /** プロフィールの「N フォロワー」などの件数 */
@@ -18,7 +18,7 @@ test("T10 いいねすると数が1増え、もう一度押すと1減る", async
   await b.page.goto(path);
   const card = postCard(b.page, body);
   await expect(card).toContainText("いいね 0件");
-  await card.getByRole("button", { name: "いいね", exact: true }).click();
+  await waitForSave(b.page, "/like", () => card.getByRole("button", { name: "いいね", exact: true }).click());
   await expect(card).toContainText("いいね 1件（いいね済み）");
   await expect(card.getByRole("button", { name: "いいねを取り消す" })).toContainText("♥ 1");
 
@@ -77,7 +77,7 @@ test("T15・T16・T24 名前からプロフィールを開いてフォローし�
   await expect(a.page).toHaveURL(`/users/${b.username}`);
 
   // T15：フォローすると、件数が増え、「フォロー中」タブに出る
-  await a.page.getByRole("button", { name: "フォロー", exact: true }).click();
+  await waitForSave(a.page, "/follow", () => a.page.getByRole("button", { name: "フォロー", exact: true }).click());
   await expect(a.page.getByRole("link", { name: /フォロワー$/ })).toHaveText("1 フォロワー");
   await expectCount(a, b.username, "フォロワー", 1);
   await expectCount(a, a.username, "フォロー中", 1);
@@ -86,7 +86,7 @@ test("T15・T16・T24 名前からプロフィールを開いてフォローし�
 
   // T16：解除すると、件数が減り、「フォロー中」タブから消える
   await a.page.goto(`/users/${b.username}`);
-  await a.page.getByRole("button", { name: /^フォロー(中|解除)$/ }).click();
+  await waitForSave(a.page, "/follow", () => a.page.getByRole("button", { name: /^フォロー(中|解除)$/ }).click());
   await expect(a.page.getByRole("link", { name: /フォロワー$/ })).toHaveText("0 フォロワー");
   await expectCount(a, b.username, "フォロワー", 0);
   await expectCount(a, a.username, "フォロー中", 0);
@@ -103,7 +103,8 @@ test("T24 コメントの名前からも、プロフィールが開く", async (
   await b.page.goto(path);
   await b.page.getByLabel("コメントの本文").fill("名前を押してね");
   await b.page.getByRole("button", { name: "送信" }).click();
-  await expect(b.page.getByText("名前を押してね")).toBeVisible();
+  // 入力欄に残った同じ文字に当たらないよう、一覧の中で待つ
+  await expect(b.page.getByRole("list", { name: "コメント" }).getByRole("listitem")).toContainText(["名前を押してね"]);
 
   await a.page.reload();
   await a.page
