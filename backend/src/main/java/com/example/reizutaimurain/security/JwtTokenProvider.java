@@ -59,11 +59,14 @@ public class JwtTokenProvider {
         }
         try {
             var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            if (claims.getSubject() == null || claims.getId() == null || claims.getExpiration() == null) {
+                return Optional.empty();
+            }
             return Optional.of(new AccessToken(
                     Long.parseLong(claims.getSubject()),
                     UUID.fromString(claims.getId()),
                     claims.getExpiration().toInstant()));
-        } catch (JwtException | IllegalArgumentException | NullPointerException e) {
+        } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }

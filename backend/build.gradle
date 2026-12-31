@@ -1,7 +1,9 @@
 plugins {
 	id 'java'
+	id 'checkstyle'
 	id 'org.springframework.boot' version '4.1.2'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'com.github.spotbugs' version '6.5.15'
 }
 
 group = 'com.example'
@@ -70,4 +72,29 @@ tasks.named('test') {
 	useJUnitPlatform()
 	// テストでは S3 につながない（FakeImageStorage）が、S3ImageStorage を作るためにバケット名だけ渡す
 	systemProperty 'app.s3.bucket', 'test-bucket'
+}
+
+// 静的解析。./gradlew build（check）で動き、指摘が1つでもあれば失敗する
+// Checkstyle：書き方。規則は config/checkstyle/checkstyle.xml
+checkstyle {
+	toolVersion = '14.6.0'
+	maxWarnings = 0
+}
+
+// SpotBugs：不具合になりやすいコード。結果は build/reports/spotbugs/ の HTML で見る。見ない規則と理由は config/spotbugs/exclude.xml
+spotbugs {
+	toolVersion = '4.10.5'
+	excludeFilter = file('config/spotbugs/exclude.xml')
+}
+
+tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
+	reports {
+		html { required = true }
+		xml { required = true }
+	}
+}
+
+// テストのコードは見ない（文字列の改行や MockMvc の戻り値など、テストでは困らないものばかり指摘されるため）
+tasks.named('spotbugsTest') {
+	enabled = false
 }
