@@ -2,3 +2,6 @@
 
 /** S5 プロフィール */
 export const profilePath = (username: string) => `/users/${encodeURIComponent(username)}`;
+
+// CI が失敗したらマージできないことの確認用（マージしない）
+debugger;
