@@ -1278,6 +1278,16 @@ describe("S8 ユーザー検索", () => {
     expect(await within(rows[1]).findByRole("button", { name: "フォロー中" })).toBeInTheDocument();
   });
 
+  // キーワードがない・正しくないときは検索の API を呼ばないので、それとは別にログインを確かめる
+  it.each(["/search", "/search?q=", "/search?q=yama"])("ログインしていなければ、%s を開いてもログイン画面へ移る", async (path) => {
+    const server = fakeServer();
+    server.override[searchPath("yama")] = () => json(401, { error: "ログインしてください" });
+    renderAt(path);
+
+    expect(await screen.findByRole("button", { name: "ログイン" })).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent(/^\/login$/);
+  });
+
   it("見つからないときは「『キーワード』に一致するユーザーは見つかりませんでした」と出す", async () => {
     const server = fakeServer({ access: true, refresh: true });
     server.override[searchPath("nobody")] = () => json(200, { items: [], nextPage: null });

@@ -4,6 +4,7 @@
 import { Alert, Box, Button, CircularProgress, Container, InputAdornment, Stack, TextField, Typography } from "@mui/material";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { authApi } from "../api/auth";
 import { ApiError } from "../api/client";
 import { usersApi } from "../api/users";
 import { AppHeader } from "../components/AppHeader";
@@ -42,6 +43,11 @@ export function SearchPage() {
   const isCurrent = (result: Loaded | null) => result?.keyword === keyword && result.attempt === attempt;
   const current = isCurrent(loaded) ? loaded : null;
   const toLogin = useCallback(() => navigate("/login", { replace: true }), [navigate]);
+
+  // ログインしているかを A4 で確かめる（キーワードがないときは検索の API を呼ばず、401 で気づけないため）
+  useEffect(() => {
+    authApi.me().catch((e: unknown) => e instanceof ApiError && e.status === 401 && toLogin());
+  }, [toLogin]);
 
   // 検索したら・戻るボタンでキーワードが変わったら、最初の20件を読み込む。途中で変わったら前の結果は使わない
   useEffect(() => {

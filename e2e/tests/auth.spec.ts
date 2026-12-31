@@ -47,17 +47,10 @@ test("T4 間違ったパスワードではログインできない", async ({ pa
 });
 
 test("T5 ログインせずに開くと、ログイン画面になる", async ({ page }) => {
-  for (const path of ["/", "/posts/1", "/users/someone", "/settings/profile", "/search?q=abc"]) {
+  for (const path of ["/", "/posts/1", "/users/someone", "/settings/profile", "/search", "/search?q=abc"]) {
     await page.goto(path);
     await expectLogin(page);
   }
-});
-
-test("ログインせずに検索画面（キーワードなし）を開いても、ログイン画面になる", async ({ page }) => {
-  // 見つかっている不具合（#87）。直るとこのテストが「失敗するはずが成功した」と知らせるので、この行を外す
-  test.fail();
-  await page.goto("/search");
-  await expectLogin(page);
 });
 
 test("T25 ブラウザを閉じて開き直すと、ログインし直しになる", async ({ browser, newUser }) => {
