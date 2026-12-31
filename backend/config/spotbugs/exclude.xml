@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs で見ない規則。足すときは、このアプリで問題にならない理由を必ず書く -->
+<FindBugsFilter>
+	<!-- 受け取ったものをそのまま持つ・返す。Spring が渡す部品と、作ったあとに書き換えない record がすべて当たるため -->
+	<Match>
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
+	<!-- コンストラクターで例外を投げる。設定が足りないときに起動を止めるために、わざと行っている -->
+	<Match>
+		<Bug pattern="CT_CONSTRUCTOR_THROW"/>
+	</Match>
+</FindBugsFilter>

@@ -192,6 +192,15 @@ Claude Code から Chrome を操作して、画面の動き・コンソールの
 
 テストは、サーバーが378件、画面が154件あります（2026-12-31 時点）。コードを変えた PR では、変えた側のテストを GitHub Actions が自動で実行します。ブラウザを使った通しの確認（E2E テスト）は、必要なときに手元で動かします。
 
+### 静的解析（コードの自動チェック）
+
+コードを動かさずに、書き方の乱れや不具合になりやすいところを見つけます。指摘が1つでもあれば失敗します。PR では GitHub Actions も同じものを実行します。
+
+| 対象 | 使っている道具 | コマンド |
+|---|---|---|
+| サーバー | Checkstyle（書き方）・SpotBugs（不具合になりやすいコード） | `backend/` で `./gradlew checkstyleMain checkstyleTest spotbugsMain` |
+| 画面 | oxlint・TypeScript の型チェック | `frontend/` で `npm run lint`・`npm run build` |
+
 ### E2E テスト
 
 [Playwright](https://playwright.dev/) で本物のブラウザを動かし、登録・投稿・フォローなどの受け入れ基準を、画面からデータベースまで通して確かめます。通信の失敗やログイン切れ、画面のはみ出し、アクセシビリティも確かめます。PC の Chrome と iPhone の Safari に近い2種類のブラウザで動かします。

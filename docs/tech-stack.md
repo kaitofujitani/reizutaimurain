@@ -79,6 +79,7 @@ flowchart LR
 | RustFS | 開発中の S3 の代わり（2026-12-22 に MinIO から変えた） | MinIO の Docker イメージが Docker Hub から消えて手に入らなくなったため。MinIO と同じく S3 と同じ使い方ができ、Docker で動き、Mac（arm64）にも対応している |
 | k6 | パフォーマンステスト（負荷試験）。2026-12-30 追記 | 画面と同じ TypeScript で書け、合格基準の判定・HTML のレポート・ブラウザでの測定が k6 だけでそろう。同じ種類のツールの中で GitHub のスター数が最も多く、保守する人が情報を探しやすい（[テスト計画書](testing.md)「6. パフォーマンステスト」） |
 | Playwright | E2E テスト（ブラウザの自動操作）。2026-12-31 追記 | 画面と同じ TypeScript で書ける。Chrome と Safari の両方の系統のブラウザを動かせるので、対応するブラウザ（要件定義書 5.1）を確かめられる（[テスト計画書](testing.md)「7. E2E テスト」） |
+| Checkstyle・SpotBugs | サーバーのコードの静的解析。2026-12-31 追記 | 書き方の乱れは Checkstyle、不具合になりやすいコードは SpotBugs と、見つけるものが違うので両方使う。どちらも Gradle から動かせ、`./gradlew build` と CI で毎回確かめられる |
 | GitHub | ソースコードの管理 | Issue → PR の流れで作業を管理する |
 | Terraform | AWS の環境を作る・変える | AWS の構成（[インフラ構成書](infra.md)）をコードで書いて残せる。同じ環境を何度でも作り直せ、使わない期間は環境ごと消して費用を抑えやすい |
 
@@ -100,6 +101,8 @@ flowchart LR
 | サーバー | jjwt | 0.13 |
 | サーバー | AWS SDK for Java | 2（2.61.5。S3 の読み書きと署名付き URL。`aws login` の鍵を読む `signin` も入れる。`backend/build.gradle`） |
 | サーバー | springdoc-openapi | 3.2（3.2.0。Spring Boot 4.1.2 向けの版。最新の 3.3 は Spring Boot 4.2 向けなので使わない。`backend/build.gradle`） |
+| 開発 | Checkstyle | 14.6（14.6.0。`backend/build.gradle`） |
+| 開発 | SpotBugs | 4.10（4.10.5。Gradle のプラグインは 6.5.15。`backend/build.gradle`） |
 | 開発 | RustFS | 1.1（1.1.0。`backend/compose.yaml`） |
 | 開発 | k6 | 2.4（2.4.0。Homebrew で入れる） |
 | 開発 | Playwright | 1.66（`e2e/package.json`） |

@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -111,7 +112,7 @@ public class AuthController {
 
     /** トークンを Cookie で渡す。その前に CSRF 対策のトークンを作り直す（ログイン前のトークンを使い回させない） */
     private MeResponse startLogin(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
-        LoginUser loginUser = (LoginUser) authentication.getPrincipal();
+        LoginUser loginUser = (LoginUser) Objects.requireNonNull(authentication.getPrincipal());
         authCookies.write(request, response, tokenService.issue(loginUser.getId()));
 
         csrfAuthenticationStrategy.onAuthentication(authentication, request, response);

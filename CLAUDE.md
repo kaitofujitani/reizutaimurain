@@ -17,7 +17,8 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 | 開発用の DB を起動 | `docker compose up -d --wait`（Docker Desktop が動いていること）。S3 の代わりの RustFS（9000、コンテナ `reizutaimurain-s3-1`、ボリューム `reizutaimurain_s3-data`）も一緒に起動する。コンテナは `reizutaimurain-db-1`、データはボリューム `reizutaimurain_db-data`（`compose.yaml` の `name` で、同じく `backend/` を持つほかのプロジェクトと名前がぶつからないようにしている） |
 | サーバーを起動（8080） | `./gradlew bootRun`。起動の確認は `curl localhost:8080/api/me` が `401` を返すこと |
 | テスト | `./gradlew test`（Testcontainers が PostgreSQL 18 を Docker で動かす。Docker が必要） |
-| テストとビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
+| 静的解析 | `./gradlew checkstyleMain checkstyleTest spotbugsMain`（Docker は不要）。Checkstyle（書き方。`config/checkstyle/checkstyle.xml`）と SpotBugs（不具合になりやすいコード。見ない規則と理由は `config/spotbugs/exclude.xml`）。指摘が1つでもあれば失敗する |
+| 静的解析・テスト・ビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
 | 画面を起動（5173） | `frontend/` で `npm run dev`。`/api` は Vite が 8080 に転送する（`vite.config.ts`） |
 | 画面の lint・テスト・ビルド | `frontend/` で `npm run lint`（oxlint）・`npm test`（Vitest）・`npm run build`（CI の `.github/workflows/frontend.yml` と同じ） |
 | E2E テスト（Playwright） | リポジトリの一番上で `./e2e/run.sh`（約1分。引数は `playwright test` に渡る）。必要なときだけ手元で動かす（CI には入れない）。Docker のプロジェクト `reizutaimurain-e2e` に使い捨ての DB・RustFS を作って消すので、開発用のデータは変わらない。5173・8080・5432・9000 が空いていること（`free-ports.sh --stop`）。型の確認は `e2e/` で `npm run typecheck`。書き方の決まりは [テスト計画書](docs/testing.md)「7」 |
