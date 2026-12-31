@@ -27,7 +27,9 @@
 
   <!--
     画面に出す投稿の列。コメント数・いいね数はまず集計で求める（docs/database.md「3. 件数・一覧の取り出し方」）。
-    #{currentUserId} はログイン中のユーザー
+    #{currentUserId} はログイン中のユーザー。
+    liked_by_me は EXISTS にしない。EXISTS だと、PostgreSQL が likes を全件読む方法を選び、いいねが増えるほど遅くなる。
+    COUNT なら、表示する投稿ごとに (post_id, user_id) のインデックスで調べる（同じ組は1行だけなので 0 か 1）
   -->
   <sql id="viewColumns">
     p.id, p.body, p.edited_at, p.created_at,
@@ -36,7 +38,7 @@
     u.avatar_url   AS author_avatar_url,
     (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
     (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id)    AS like_count,
-    EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = #{currentUserId}) AS liked_by_me,
+    (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id AND l.user_id = #{currentUserId}) &gt; 0 AS liked_by_me,
     p.user_id = #{currentUserId} AS mine
   </sql>
 
