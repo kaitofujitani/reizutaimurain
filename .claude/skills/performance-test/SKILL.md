@@ -23,10 +23,11 @@ description: このリポジトリのパフォーマンステスト（負荷試�
 | API の速さ・変更の前後の比較（迷ったらこれ） | `./performance/run.sh load` | 8分 |
 | 何人まで耐えるか | `./performance/run.sh stress` | 10分 |
 | ログインの速さ | `./performance/run.sh login` | 1分30秒 |
-| 画面に出るまでの時間 | `./performance/run.sh browser` | 3分 |
+| 主な画面と操作の結果が、画面に出るまでの時間 | `./performance/run.sh browser` | 3分 |
 
 1. Docker Desktop を起動する。8080（`browser` は 5173 も）が使われていると止まるので、使っているものをユーザーに伝えてから止める
 2. **バックグラウンドで**実行し、終わるのを待つ。同時に2つ動かさない（ポートが重なり、数字も正しくなくなる）
+   - Mac がスリープすると結果が正しくなくなるので、`caffeinate -is ./performance/run.sh <種類>` で動かす
 3. 終了コードを見る：`0` 合格、`99` 基準を外れた項目がある、ほかは失敗（`performance/reports/server.log` を見る）
 4. 比べるときは、同じ PC で、変更の前と後に同じ種類を動かす
 
@@ -44,8 +45,9 @@ description: このリポジトリのパフォーマンステスト（負荷試�
 | 変えたいもの | 場所 |
 |---|---|
 | 人数・時間 | `performance/scenarios/<種類>.ts` の `options` |
-| 合格基準 | `performance/lib/config.ts`（画面の2秒は `scenarios/browser.ts`） |
+| 合格基準 | `performance/lib/config.ts` |
 | 操作の種類・割合、測る API | `performance/lib/journey.ts`。API を足したら `READ_NAMES`・`WRITE_NAMES` にも足す（足さないと結果に出ない） |
+| ブラウザで測る画面・操作 | `performance/scenarios/browser.ts` の `SCREENS`・`ACTIONS` |
 | ログイン・CSRF・再発行 | `performance/lib/client.ts` |
 | データの件数 | `performance/seed/seed.sql` と `lib/config.ts`（両方を同じ値に） |
 | 起動・後片付け | `performance/run.sh` |
