@@ -20,6 +20,7 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 | テストとビルド | `./gradlew build`（CI の `.github/workflows/backend.yml` と同じ） |
 | 画面を起動（5173） | `frontend/` で `npm run dev`。`/api` は Vite が 8080 に転送する（`vite.config.ts`） |
 | 画面の lint・テスト・ビルド | `frontend/` で `npm run lint`（oxlint）・`npm test`（Vitest）・`npm run build`（CI の `.github/workflows/frontend.yml` と同じ） |
+| E2E テスト（Playwright） | リポジトリの一番上で `./e2e/run.sh`（約1分。引数は `playwright test` に渡る）。必要なときだけ手元で動かす（CI には入れない）。Docker のプロジェクト `reizutaimurain-e2e` に使い捨ての DB・RustFS を作って消すので、開発用のデータは変わらない。5173・8080・5432・9000 が空いていること（`free-ports.sh --stop`）。型の確認は `e2e/` で `npm run typecheck`。書き方の決まりは [テスト計画書](docs/testing.md)「7」 |
 | パフォーマンステスト（k6） | リポジトリの一番上で `./performance/run.sh <smoke\|load\|stress\|login\|browser>`。必要なときだけ手元で動かす（CI には入れない）。専用の DB `reizutaimurain_perf` を作って消すので、開発用の DB は変わらない。8080（browser は 5173 も）が空いていること。型の確認は `performance/` で `npm run typecheck`。やり方・基準・結果は [テスト計画書](docs/testing.md)「6」 |
 
 - 開発用サーバーのポートは **画面（Vite）5173・バックエンド（Spring Boot）8080・DB（PostgreSQL）5432・S3 の代わり（RustFS）9000** に固定する。起動・停止はスキル `/dev-up` を使い、別のポートでの起動は `.codex/hooks/guard-ports.sh` が止める
