@@ -88,10 +88,10 @@ reizutaimurain（仮）は、学習用に作る X / Twitter のようなテキ�
 3. **コミット**: 作業ブランチ上でのみ行う。メッセージは Conventional Commits 形式 `<type>: <説明>` で、type は英語、説明は日本語で変更内容がわかるように書く。
    - type: `feat` / `fix` / `docs` / `refactor` / `chore` / `test` / `style`
    - 例: `feat: ログイン機能を追加`、`fix: ドラッグ後に並び順が崩れる不具合を修正`、`docs: API 仕様書を更新`
-4. **PR を作る**: ブランチを push し `gh pr create` で PR を作る（テンプレートは `.github/pull_request_template.md`）。タイトルもコミットと同じ形式にする。本文に `Closes #issue番号` を入れ、マージ時に Issue が自動で閉じるようにする。CI が失敗したら直してからマージする。
+4. **PR を作る**: ブランチを push し `gh pr create` で PR を作る（テンプレートは `.github/pull_request_template.md`）。タイトルもコミットと同じ形式にする。本文に `Closes #issue番号` を入れ、マージ時に Issue が自動で閉じるようにする。CI（`backend`・`frontend`・`E2E (pc-chromium)`・`E2E (iphone-webkit)`）はどの PR でも動き、すべて成功しないとマージできない。失敗したら直す。
 5. **マージ**: ユーザーの確認を得てから行う。マージ後は作業ブランチを削除する。
 
-`main` への直接 commit / push は禁止。GitHub の Ruleset（`protect-main`）で PR 必須・強制 push 禁止・ブランチ削除禁止にしてあり、Codex でも `.codex/hooks/guard-main.sh` が main 上の `git commit` と main への `git push` を止める。
+`main` への直接 commit / push は禁止。GitHub の Ruleset（`protect-main`）で PR 必須・CI の成功が必須・強制 push 禁止・ブランチ削除禁止にしてあり、Codex でも `.codex/hooks/guard-main.sh` が main 上の `git commit` と main への `git push` を止める。
 
 ## 規約
 

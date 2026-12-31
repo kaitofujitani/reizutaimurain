@@ -1,22 +1,18 @@
 # 画面の lint・テスト・ビルド。PR と main への push で動かす
+# 成功をマージの必須条件にしているので、変えたフォルダで絞り込まない（動かない CI を待ち続けて、マージできなくなる）
 name: frontend
 
 on:
   pull_request:
-    paths:
-      - "frontend/**"
-      - ".github/workflows/frontend.yml"
   push:
     branches: [main]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/frontend.yml"
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  # この名前を protect-main の必須の条件に使っている。変えるときは GitHub の設定も変える
+  frontend:
     runs-on: ubuntu-latest
     defaults:
       run:
