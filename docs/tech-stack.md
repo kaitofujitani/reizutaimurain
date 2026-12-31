@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「9. システム構成の概要」） |
-| 更新日 | 2026-12-30 |
+| 更新日 | 2026-12-31 |
 
 **まとめ**
 
@@ -78,6 +78,7 @@ flowchart LR
 | MinIO | 開発中の S3 の代わり | S3 と同じ使い方ができる。開発中に AWS の費用がかからず、本物のバケットを汚さない。接続先は環境変数で切り替える（[API設計書](api.md)「1.5 環境変数」） |
 | RustFS | 開発中の S3 の代わり（2026-12-22 に MinIO から変えた） | MinIO の Docker イメージが Docker Hub から消えて手に入らなくなったため。MinIO と同じく S3 と同じ使い方ができ、Docker で動き、Mac（arm64）にも対応している |
 | k6 | パフォーマンステスト（負荷試験）。2026-12-30 追記 | 画面と同じ TypeScript で書け、合格基準の判定・HTML のレポート・ブラウザでの測定が k6 だけでそろう。同じ種類のツールの中で GitHub のスター数が最も多く、保守する人が情報を探しやすい（[テスト計画書](testing.md)「6. パフォーマンステスト」） |
+| Playwright | E2E テスト（ブラウザの自動操作）。2026-12-31 追記 | 画面と同じ TypeScript で書ける。Chrome と Safari の両方の系統のブラウザを動かせるので、対応するブラウザ（要件定義書 5.1）を確かめられる（[テスト計画書](testing.md)「7. E2E テスト」） |
 | GitHub | ソースコードの管理 | Issue → PR の流れで作業を管理する |
 | Terraform | AWS の環境を作る・変える | AWS の構成（[インフラ構成書](infra.md)）をコードで書いて残せる。同じ環境を何度でも作り直せ、使わない期間は環境ごと消して費用を抑えやすい |
 
@@ -101,6 +102,7 @@ flowchart LR
 | サーバー | springdoc-openapi | 3.2（3.2.0。Spring Boot 4.1.2 向けの版。最新の 3.3 は Spring Boot 4.2 向けなので使わない。`backend/build.gradle`） |
 | 開発 | RustFS | 1.1（1.1.0。`backend/compose.yaml`） |
 | 開発 | k6 | 2.4（2.4.0。Homebrew で入れる） |
+| 開発 | Playwright | 1.66（`e2e/package.json`） |
 | データベース | PostgreSQL | 18（開発の Docker・テストの Testcontainers・本番の RDS でそろえる） |
 | AWS | Terraform | 開発を始めるときの最新版を記入する |
 
@@ -117,6 +119,7 @@ flowchart LR
 | AWS の環境の作り方 | Terraform | AWS のコンソールで手作業 | 手作業は手順が残らず、作り直すときに同じ設定を再現しにくい |
 | ログインの方式 | JWT（HttpOnly の Cookie） | セッション方式、JWT を localStorage に置く | セッション方式は講義の作り方と離れる。localStorage に置くと XSS でトークンを盗まれやすい。JWT の弱点（ログアウトしてもトークンが期限まで使える）は、ログアウトしたトークンを DB に記録して補う |
 | パフォーマンステスト | k6 | Gatling、JMeter、Locust、Artillery | Gatling は Java で書けるが、テストは外から HTTP で呼ぶだけなので、サーバーと言語をそろえる利点は小さい。JMeter は設定が XML で、PR で差分を読みにくい。Locust は Python で、使う言語が増える。Artillery は k6 と近いが、利用者の多さで k6 を選んだ。GitHub のスター数は k6 約32,700・Locust 約28,400・JMeter 約9,600・Artillery 約9,100・Gatling 約7,000（2026-12-30。関心の高さの目安で、実際の利用数ではない） |
+| E2E テスト | Playwright | Cypress、Selenium | Cypress は Safari 系（WebKit）への対応が試験的で、2人のユーザーを別々のブラウザで同時に動かすテストが書きにくい。Selenium は待ち合わせや結果の記録を自分で用意することが多い |
 
 ## 5. 決めたこと
 
