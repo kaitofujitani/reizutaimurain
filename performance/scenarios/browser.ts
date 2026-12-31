@@ -5,13 +5,13 @@ import { browser, type Page } from "k6/browser";
 import exec from "k6/execution";
 import { Trend } from "k6/metrics";
 import type { Options } from "k6/options";
-import { ACTION_P95, FAILED_RATE, PASSWORD, POST_COUNT, SCREEN_P95, TREND_STATS, USER_COUNT, WEB_URL, email, username } from "../lib/config.ts";
+import { ACTION_P95, CLS_P95, FAILED_RATE, PASSWORD, POST_COUNT, SCREEN_P95, TREND_STATS, USER_COUNT, WEB_URL, email, username } from "../lib/config.ts";
 import { journey } from "../lib/journey.ts";
 
 /** 操作を始めてから、見たいものが画面に出るまでの時間。画面・操作の名前は step のタグで分ける */
 const visible = new Trend("visible", true);
 
-// LCP は URL ごとに集計されるので、開く投稿・ユーザー・検索のキーワードは毎回同じにする
+// FCP・LCP・CLS は URL ごとに集計されるので、開く投稿・ユーザー・検索のキーワードは毎回同じにする
 const SCREENS = [
   { step: "S3 タイムライン", url: `${WEB_URL}/`, selector: "article" },
   { step: "S4 投稿詳細", url: `${WEB_URL}/posts/${POST_COUNT}`, selector: "article" },
@@ -31,7 +31,9 @@ const thresholds: Record<string, string[]> = {
 };
 for (const { step, url } of SCREENS) {
   thresholds[`visible{step:${step}}`] = [SCREEN_P95];
+  thresholds[`browser_web_vital_fcp{url:${url}}`] = [SCREEN_P95];
   thresholds[`browser_web_vital_lcp{url:${url}}`] = [SCREEN_P95];
+  thresholds[`browser_web_vital_cls{url:${url}}`] = [CLS_P95];
 }
 
 export const options: Options = {
