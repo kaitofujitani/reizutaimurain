@@ -24,7 +24,7 @@ description: このリポジトリの品質をレビューする。要件定義�
 |---|---|---|
 | バックエンド | `cd backend && ./gradlew build` | コンパイル・テスト（Testcontainers の PostgreSQL）・ビルド。CI は `.github/workflows/backend.yml` |
 | 画面 | `cd frontend && npm run lint && npm test && npm run build` | lint（oxlint、警告も失敗）・テスト（Vitest・Testing Library）・型チェックとビルド（`tsc -b` と Vite）。CI は `.github/workflows/frontend.yml` |
-| 受け入れ基準（E2E） | `./e2e/run.sh`（約1分。先に `/dev-up` の手順で開発用サーバーを止める） | 受け入れ基準 T1〜T25（Playwright）。CI では動かないので、画面か API が変わっていたら手元で動かす |
+| 受け入れ基準（E2E） | `./e2e/run.sh`（約1分。先に `/dev-up` の手順で開発用サーバーを止める） | 受け入れ基準 T1〜T25 と、通信の失敗・はみ出し・アクセシビリティなど（Playwright）。CI では動かないので、画面か API が変わっていたら手元で動かす |
 | 実際の画面 | スキル `/dev-up` で起動し、Chrome DevTools MCP で操作する | 機能定義書の「ユースケース」の手順どおりに動くか。画面幅 375px で横にはみ出さないか |
 
 **パフォーマンステスト（k6）は、ここでは動かさない。** 時間がかかり、PC に負荷もかけるため。SQL・索引・一覧の API が変わっていたら、報告の最後で「スキル `/performance-test` で測りますか？」と提案し、頼まれたときだけ動かす。

@@ -75,6 +75,22 @@ export function callApi(page: Page, method: string, path: string, body?: unknown
   );
 }
 
+/** 投稿の件数をそろえる準備用に、ログイン中のブラウザの中から API で順に投稿する（投稿の操作そのものは createPost で確かめる） */
+export async function createPostsByApi(page: Page, bodies: string[]) {
+  const statuses = await page.evaluate(async (bodies) => {
+    const token = document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? "";
+    const result: number[] = [];
+    for (const body of bodies) {
+      const form = new FormData();
+      form.append("body", body);
+      const headers = { "X-XSRF-TOKEN": decodeURIComponent(token) };
+      result.push((await fetch("/api/posts", { method: "POST", headers, body: form })).status);
+    }
+    return result;
+  }, bodies);
+  expect(statuses).toEqual(bodies.map(() => 201));
+}
+
 /** newUser：別々のブラウザ（Cookie を共有しない）で、登録してログインした状態のユーザーを作る */
 export const test = base.extend<{ newUser: (displayName: string) => Promise<User> }>({
   newUser: async ({ browser }, use) => {

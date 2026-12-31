@@ -29,4 +29,7 @@ export const TREND_STATS = ["avg", "med", "p(95)", "p(99)", "max", "count"];
 export const READ_P95 = "p(95)<500";
 export const WRITE_P95 = "p(95)<1000";
 export const LOGIN_P95 = "p(95)<800";
+/** ブラウザで画面を開いてから見えるまで（要件定義書 5.3 の2秒）と、画面の中の操作の結果が出るまで */
+export const SCREEN_P95 = "p(95)<2000";
+export const ACTION_P95 = "p(95)<1000";
 export const FAILED_RATE = "rate<0.01";

@@ -194,7 +194,7 @@ Claude Code から Chrome を操作して、画面の動き・コンソールの
 
 ### E2E テスト
 
-[Playwright](https://playwright.dev/) で本物のブラウザを動かし、登録・投稿・フォローなどの受け入れ基準を、画面からデータベースまで通して確かめます。PC の Chrome と iPhone の Safari に近い2種類のブラウザで動かします。
+[Playwright](https://playwright.dev/) で本物のブラウザを動かし、登録・投稿・フォローなどの受け入れ基準を、画面からデータベースまで通して確かめます。通信の失敗やログイン切れ、画面のはみ出し、アクセシビリティも確かめます。PC の Chrome と iPhone の Safari に近い2種類のブラウザで動かします。
 
 ```sh
 ./e2e/run.sh
@@ -211,7 +211,7 @@ brew install k6                 # 初回だけ
 ./performance/run.sh load       # smoke・load・stress・login・browser から選ぶ
 ```
 
-投稿5万件などのデータを入れた専用の DB を作り、測り終わったら DB ごと消します。開発用のデータは変わりません。先に Docker Desktop を起動し、開発用のサーバー（8080・5173）は止めておいてください。結果は `performance/reports/` に HTML で出ます。
+投稿5万件などのデータを入れた専用の DB を作り、測り終わったら DB ごと消します。開発用のデータは変わりません。先に Docker Desktop を起動し、開発用のサーバー（8080・5173）は止めておいてください。結果は `performance/reports/` に HTML で出ます。`browser` では、本物のブラウザで主な画面と操作の時間を測ります。
 
 2026-12-30 の測定では、すべての基準を満たしました（20人が同時に使ったとき、読み取りの95%が10ms前後で返ります。手元の PC での値です）。測定で見つけたタイムラインの遅い SQL を直し、95%が収まる時間を26msから12msに縮めました。Claude Code と Codex では、スキル `/performance-test`（「負荷試験して」）でも動かせます。
 
