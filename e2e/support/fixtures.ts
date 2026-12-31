@@ -52,6 +52,13 @@ export async function createPost(page: Page, body: string) {
   await expect(page.getByRole("article").first()).toContainText(body);
 }
 
+/** 操作して、サーバーへの保存が終わるまで待つ。いいね・フォローは返事を待たずに表示が変わるので、表示だけでは保存されたか分からない */
+export async function waitForSave(page: Page, path: string, action: () => Promise<void>) {
+  const response = page.waitForResponse((r) => r.request().method() !== "GET" && r.url().endsWith(path));
+  await action();
+  expect((await response).ok()).toBe(true);
+}
+
 /** 投稿詳細を開き、その URL のパス（/posts/123）を返す */
 export async function openPost(page: Page, body: string): Promise<string> {
   await postCard(page, body).getByRole("link", { name: body }).click();
