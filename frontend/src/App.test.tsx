@@ -826,7 +826,8 @@ describe("コメント（F5）", () => {
     const list = await screen.findByRole("list", { name: "コメント" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("佐藤 花子 @sato ・ 12月11日");
+    // 年が変わると「2026年12月11日」になる（年の出し方は format.test.ts で確かめる）
+    expect(items[0]).toHaveTextContent(/佐藤 花子 @sato ・ (2026年)?12月11日/);
     expect(items[0]).toHaveTextContent("<b>古い</b>");
     expect(items[0].querySelector("b")).toBeNull();
     // 自分の投稿についた他人のコメントにも「削除」は出さない（T13）
