@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   e2e:
+    # この名前を protect-main の必須の条件に使っている。変えるときは GitHub の設定も変える
     name: E2E (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 20

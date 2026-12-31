@@ -1,23 +1,19 @@
 # バックエンドの静的解析・テスト・ビルド。PR と main への push で動かす
 # テストは Testcontainers で本物の PostgreSQL を使う（GitHub のランナーには Docker が入っている）
+# 成功をマージの必須条件にしているので、変えたフォルダで絞り込まない（動かない CI を待ち続けて、マージできなくなる）
 name: backend
 
 on:
   pull_request:
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend.yml"
   push:
     branches: [main]
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend.yml"
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  # この名前を protect-main の必須の条件に使っている。変えるときは GitHub の設定も変える
+  backend:
     runs-on: ubuntu-latest
     defaults:
       run:
