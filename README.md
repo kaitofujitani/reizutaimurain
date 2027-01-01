@@ -92,7 +92,7 @@ flowchart LR
 ├── backend/       サーバー（Java + Spring Boot）と開発用 DB の設定（compose.yaml）
 ├── performance/   パフォーマンステスト（k6）
 ├── e2e/           E2E テスト（Playwright）
-├── infra/         AWS の環境を作る Terraform ※これから作る
+├── infra/         AWS の環境を作る Terraform と、アプリを載せるスクリプト（deploy.sh）
 ├── docs/          要件定義書・設計資料
 │   └── features/  機能ごとの機能定義書（F1〜F9）
 ├── .claude/       Claude Code の設定・フック・スキル

@@ -180,7 +180,33 @@ flowchart TB
 AWS の環境は **Terraform** で作る（[要件定義書](requirements.md)「13.1 決めたこと」Q6）。コードは `infra/` に置き、この資料の構成（ネットワーク・セキュリティグループ・主な設定）をそのまま書く。
 
 - 作る・変える・消す（`terraform apply`・`destroy`）は、ユーザーの確認を得てから行う
-- 秘密の値（DB のパスワードなど）は Terraform のコードに書かず、Parameter Store に置く
+- 秘密の値（DB のパスワードなど）は Terraform のコードに書かず、Parameter Store に置く。値は作るときに自動で決め、Terraform の記録（state）にも残さない
+- state（何を作ったかの記録）は手元の `infra/terraform.tfstate` に置き、Git には入れない。**なくすと、Terraform で変える・消すことができなくなる**
+
+### 10.1 手順
+
+`infra/` で実行する。Docker Desktop を起動し、`aws login` でログインしておく。
+
+| やること | コマンド |
+|---|---|
+| 最初の準備 | `terraform init` |
+| 作る内容を確かめる（何も作らない） | `terraform plan` |
+| 環境を作る。**ここから料金がかかる** | `terraform apply` |
+| アプリを載せる・新しい版にする | `bash deploy.sh`（途中で変える内容を確かめて `yes` と入力する） |
+| 環境を消す。**DB のデータと画像も消える** | `terraform destroy` |
+
+- 環境を作った直後は、コンテナは動いていない（イメージがまだないため）。`deploy.sh` がイメージを送ってから起動する
+- `deploy.sh` は、今のコミットの番号をイメージのタグにする。コミットしていない変更があると止まる
+- アプリを載せたあとに `terraform apply` だけを実行すると、コンテナが止まる（`image_tag` が空になるため）。設定を変えたときも `deploy.sh` を使う
+
+### 10.2 ファイルの分け方
+
+| ファイル | 中身 |
+|---|---|
+| `network.tf`・`security.tf` | ネットワークと、通してよい通信 |
+| `cloudfront.tf`・`spa.js` | 入口と、画面の URL で `index.html` を返す処理 |
+| `alb.tf`・`ecs.tf`・`iam.tf` | ALB、コンテナ（ECS Fargate・ECR・ログ）、コンテナの権限 |
+| `database.tf`・`storage.tf`・`secrets.tf` | RDS、S3、秘密の値 |
 
 ## 11. アプリ側で必要な変更
 
