@@ -110,7 +110,7 @@ flowchart LR
 | 開発 | k6 | 2.4（2.4.0。Homebrew で入れる） |
 | 開発 | Playwright | 1.66（`e2e/package.json`） |
 | データベース | PostgreSQL | 18（開発の Docker・テストの Testcontainers・本番の RDS でそろえる） |
-| AWS | Terraform | 開発を始めるときの最新版を記入する |
+| AWS | Terraform | 1.17（1.17.3。AWS プロバイダーは 6.75。`infra/versions.tf`・`infra/.terraform.lock.hcl`） |
 
 ## 4. 比べたもの
 
