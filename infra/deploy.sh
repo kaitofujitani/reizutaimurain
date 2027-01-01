@@ -18,7 +18,7 @@ distribution=$(terraform output -raw distribution_id)
 cluster=$(terraform output -raw cluster)
 service=$(terraform output -raw service)
 
-echo "== 1. サーバーのイメージを作って ECR に送る（$tag）"
+echo "== 1. サーバーのイメージを作って ECR に送る（${tag}）"
 if aws ecr describe-images --region "$region" --repository-name "${repository#*/}" --image-ids imageTag="$tag" >/dev/null 2>&1; then
   echo "同じ版がもうあるので使う"
 else
