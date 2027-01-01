@@ -1,0 +1,7 @@
+# イメージを作るのに使うものだけを渡す
+*
+!gradlew
+!gradle
+!settings.gradle
+!build.gradle
+!src/main

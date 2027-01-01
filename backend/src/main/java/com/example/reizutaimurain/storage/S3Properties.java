@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param bucket       バケット名
  * @param region       リージョン
  * @param endpoint     接続先。空なら AWS の S3。開発では RustFS（http://localhost:9000）
- * @param accessKey    鍵。開発の RustFS のときだけ使う。空なら AWS SDK の決まった探し方（EC2 の IAM ロールなど）で読む
+ * @param accessKey    鍵。開発の RustFS のときだけ使う。空なら AWS SDK の決まった探し方（ECS のタスクの IAM ロールなど）で読む
  * @param secretKey    鍵の秘密の値。accessKey と同じ
  * @param createBucket true ならバケットがないとき起動時に作る（開発の RustFS 用）
  * @param presignTtl   署名付き URL の有効期限

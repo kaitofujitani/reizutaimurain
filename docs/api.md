@@ -105,6 +105,7 @@ flowchart LR
 | `S3_ENDPOINT` | S3 の接続先。未設定なら AWS の S3 | `http://localhost:9000`（RustFS。`./gradlew bootRun` が未設定のとき入れる） |
 | `JWT_SECRET` | アクセストークン（JWT）の署名の鍵。Base64 で32バイト以上。**本番では必ず設定する** | 未設定なら起動のたびに鍵を作る（再起動するとアクセストークンは使えなくなるが、再発行で戻る） |
 | `API_DOCS_ENABLED` | （2026-12-28 追記）API 仕様書のページ（1.6）を出すか。未設定なら出さない（本番は設定しない） | `true`（`./gradlew bootRun` が未設定のとき入れる） |
+| `FORWARDED_PROTO_HEADER` | （2027-01-01 追記）利用者が HTTPS で来たかを伝えるヘッダーの名前。本番は `CloudFront-Forwarded-Proto` を渡す（5.1） | 未設定なら `X-Forwarded-Proto` |
 
 - AWS のアクセスキーは環境変数に置かない。本番は ECS のタスクに付けた IAM ロールの権限を使う。開発の RustFS（当初の予定は MinIO）の鍵は `compose.yaml` の開発用の値を使う
 
@@ -560,7 +561,7 @@ sequenceDiagram
 | 設定 | 値 | 理由 |
 |---|---|---|
 | `HttpOnly` | あり | 画面の JavaScript から読めないようにする（XSS でトークンを盗まれない） |
-| `Secure` | HTTPS で受けたときだけ付ける | HTTPS のときだけ送る。ALB からの `X-Forwarded-Proto` で判断する。開発中の http://localhost では付かない。（2027-01-01 追記）公開の構成では CloudFront と ALB のあいだが HTTP になるので、公開までに `CloudFront-Forwarded-Proto` で判断するように変える（[インフラ構成書](infra.md)「11. アプリ側で必要な変更」） |
+| `Secure` | HTTPS で受けたときだけ付ける | HTTPS のときだけ送る。ALB からの `X-Forwarded-Proto` で判断する。開発中の http://localhost では付かない。（2027-01-01 追記）公開の構成では CloudFront と ALB のあいだが HTTP になるので、本番では環境変数 `FORWARDED_PROTO_HEADER` で `CloudFront-Forwarded-Proto` を見るようにする（[インフラ構成書](infra.md)「11. アプリ側で必要な変更」） |
 | `SameSite` | `Lax` | 他のサイトから API を呼ばれても Cookie を送らない |
 | `Max-Age` | **付けない** | ブラウザを閉じると Cookie が消え、ログアウトした状態になる（Q4） |
 

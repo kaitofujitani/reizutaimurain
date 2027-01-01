@@ -127,7 +127,7 @@ flowchart TB
 | Fargate | IAM ロールを2つに分ける。起動用（イメージ・秘密の値の読み取り、ログの書き込み）と、アプリ用（S3 の画像バケットだけの読み書き） | アクセスキーを置かずに済み、アプリに余分な権限を渡さない |
 | RDS | シングル AZ。db.t4g.micro、20GB。自動バックアップ 7日 | 費用を抑えるため。止まっても困らない学習用なので、マルチ AZ にはしない |
 | RDS | インターネットに公開しない | データベースに外から直接つながれないようにする |
-| ALB | ヘルスチェックは Spring Boot の `/actuator/health`（まだ作っていない。「11. アプリ側で必要な変更」） | コンテナが動いているかを確かめ、だめなら ECS が入れ替える |
+| ALB | ヘルスチェックは Spring Boot の `/actuator/health` | コンテナが動いているかを確かめ、だめなら ECS が入れ替える |
 | CloudFront | HTTP で来たら HTTPS へ転送する | 通信を暗号化する（[要件定義書](requirements.md) 5.6） |
 | CloudFront | `/api/*` はキャッシュせず、クッキー・ヘッダー・クエリをすべて渡す | ほかの人のデータを返さないようにし、ログインと CSRF 対策を今のまま動かす |
 | S3（画面用） | パブリックアクセスをすべてブロックし、CloudFront からだけ読めるようにする（OAC） | 入口を CloudFront だけにする |
@@ -184,14 +184,14 @@ AWS の環境は **Terraform** で作る（[要件定義書](requirements.md)「
 
 ## 11. アプリ側で必要な変更
 
-公開までに、次を別の Issue で行う（2027-01-01 の時点では、どれもまだ）。
+アプリ側の変更は 2027-01-01 に済ませた。環境変数は、Terraform で ECS に渡す。
 
-| 変更 | 理由 |
-|---|---|
-| バックエンドの Dockerfile を作る | Fargate はコンテナで動かすため |
-| Spring Boot Actuator を入れ、`/actuator/health` を出す | ALB のヘルスチェックに使うため |
-| HTTPS かどうかを `CloudFront-Forwarded-Proto` で判断する | CloudFront と ALB のあいだは HTTP なので、ALB が付ける `X-Forwarded-Proto` は `http` になる。今のままだとクッキーに `Secure` が付かない（[API設計書](api.md)「5.1 トークンの Cookie」） |
-| `S3_REGION` に `ap-southeast-2` を渡す | 既定の値が東京（`ap-northeast-1`）のため。コードは変えず、環境変数で渡す |
+| 変更 | 理由 | 状態 |
+|---|---|---|
+| バックエンドの Dockerfile を作る | Fargate はコンテナで動かすため | 済み（`backend/Dockerfile`） |
+| Spring Boot Actuator を入れ、`/actuator/health` を出す | ALB のヘルスチェックに使うため | 済み。DB の状態は含めない（DB が止まったときに、コンテナを入れ替え続けないようにするため） |
+| HTTPS かどうかを `CloudFront-Forwarded-Proto` で判断する | CloudFront と ALB のあいだは HTTP なので、ALB が付ける `X-Forwarded-Proto` は `http` になる。`http` のままだとクッキーに `Secure` が付かない（[API設計書](api.md)「5.1 トークンの Cookie」） | 済み。本番では環境変数 `FORWARDED_PROTO_HEADER` に `CloudFront-Forwarded-Proto` を渡す |
+| `S3_REGION` に `ap-southeast-2` を渡す | 既定の値が東京（`ap-northeast-1`）のため。コードは変えず、環境変数で渡す | Terraform で渡す |
 
 ## 付録 A. 前の構成（EC2。2026-12-14〜2026-12-31）
 
