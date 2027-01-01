@@ -54,7 +54,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/me").permitAll()
                         .requestMatchers("/api/**").authenticated()
-                        // 画面のファイル（React をビルドしたもの）は、のちに Spring Boot から配信する
+                        // /api/ 以外はヘルスチェック（/actuator/health）など。画面のファイルは S3 と CloudFront から配信する
                         .anyRequest().permitAll())
                 // サーバーにログイン状態（HTTP セッション）を作らない
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

@@ -140,6 +140,14 @@ docker compose up -d --wait   # 開発用の PostgreSQL（5432）と、S3 の代
 - API 仕様書は、起動したあと http://localhost:8080/swagger-ui.html で見られます（コードから自動で作る Swagger UI）。画面から試すときは、A4 → A2（ログイン）の順に実行すると、ほかの API も試せます。本番では出しません（[API設計書](docs/api.md)「1.6」）
 - ログは1行に1件の JSON（構造化ログ）で出ます。API が呼ばれるたびに、だれが・何を呼び・どうなったか・かかった時間を1行出します。応答のヘッダー `X-Request-Id` の番号で、そのときのログを探せます（[運用設計書](docs/operations.md)「2. ログの設計」「4.3」）
 
+#### 公開用のイメージ（Docker）
+
+公開するときは、サーバーを Docker のイメージにして ECS Fargate で動かします。作れるかを手元で確かめるときは、次を実行します（普段の開発では使いません）。
+
+```bash
+docker build -t reizutaimurain-backend:local backend
+```
+
 #### 画面
 
 バックエンドを起動してから、別のターミナルで次を実行し、http://localhost:5173 を開きます。

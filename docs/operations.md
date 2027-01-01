@@ -144,7 +144,7 @@ log.atWarn().addKeyValue("image_keys", keys).setCause(e).log("cannot delete imag
 
 ### 3.2 公開までに必要なこと
 
-- **ヘルスチェックの用意**：[インフラ構成書](infra.md) では `/actuator/health` を使う予定だが、まだ作っていない（Spring Boot Actuator を入れていない）。公開の作業で足す
+- **ヘルスチェックの用意**：[インフラ構成書](infra.md) では `/actuator/health` を使う予定だが、まだ作っていない（Spring Boot Actuator を入れていない）。公開の作業で足す →（2027-01-01）足した。分かるのはアプリが動いているかだけで、DB の状態は含めない。DB は RDS の数値と 5xx の数で確かめる
 - ECS の CPU とメモリーの使用率は、CloudWatch の標準の数値で見られる。ログは標準出力から CloudWatch Logs に送り、ディスクには書かないので、ディスクの使用率は見ない（2027-01-01 に EC2 から Fargate へ変えたため。EC2 のときは CloudWatch エージェントを入れる予定だった）
 - ログを集める設定と保存期間。目安は30日（障害を振り返れる長さで、費用を抑えられる）
 
