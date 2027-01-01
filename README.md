@@ -64,7 +64,7 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 | バックエンド（サーバー） | Java 25 + Spring Boot 4.1（Spring Security・jjwt・MyBatis・Flyway）+ Gradle |
 | データベース | PostgreSQL 18（開発は Docker、本番は AWS RDS） |
 | 画像の保存先 | AWS S3（開発は S3 と同じ使い方ができる MinIO を Docker で動かす。2026-12-22 に MinIO のイメージが手に入らなくなったため RustFS に変えた。本物の S3 での確認はシドニーのバケットで行った） |
-| インフラ | AWS（EC2 + RDS + ALB + S3）+ Terraform |
+| インフラ | AWS（ECS Fargate + RDS + ALB + S3 + CloudFront）+ Terraform |
 | 開発ツール | Node.js・npm・Git・GitHub |
 
 ログインは JWT です（アクセストークンとリフレッシュトークンを、画面の JavaScript から読めない HttpOnly の Cookie で渡します。ログアウトしたトークンはすぐ使えなくなります）。技術を選んだ理由・比べた候補・バージョンの決め方は [技術スタック選定書](docs/tech-stack.md) にまとめています。バージョンを上げたときは、同じ資料の「3.4 使うバージョン」の表を直してください。
@@ -73,13 +73,15 @@ Web アプリの作り方を学ぶための題材として、画面（React）�
 
 ```mermaid
 flowchart LR
-  U[ブラウザ] -- HTTPS --> L[ALB]
-  L --> S[EC2<br>Spring Boot + React の画面]
+  U[ブラウザ] -- HTTPS --> C[CloudFront]
+  C -- 画面 --> W[(S3<br>React の画面)]
+  C -- "/api/*" --> L[ALB]
+  L --> S[ECS Fargate<br>Spring Boot]
   S --> D[(RDS<br>PostgreSQL)]
   S --> I[(S3<br>画像)]
 ```
 
-ビルドした React の画面は Spring Boot に含め、同じサーバーから画面と API を返します。画像は S3 に保存し、表示するときは期限付きの URL（署名付き URL）を発行します。AWS の構成の詳細は [インフラ構成書](docs/infra.md) を参照してください。
+公開するときの構成です（AWS の環境はこれから作ります）。ビルドした React の画面は S3 に置き、CloudFront が画面と API を同じドメインで返します。画像は S3 に保存し、表示するときは期限付きの URL（署名付き URL）を発行します。AWS の構成の詳細は [インフラ構成書](docs/infra.md) を参照してください。
 
 ## フォルダ構成
 
