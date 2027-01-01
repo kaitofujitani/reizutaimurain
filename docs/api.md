@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「9. システム構成の概要」）、[機能一覧](features.md)、[データベース設計書](database.md)、[技術スタック選定書](tech-stack.md)、[インフラ構成書](infra.md) |
-| 更新日 | 2026-12-31 |
+| 更新日 | 2027-01-01 |
 
 画面（React）とサーバー（Spring Boot）のあいだでやりとりする API と、サーバーの作りをまとめた資料です。各機能の決まりごとは、機能ごとの機能定義書（[features/](features.md)）を正とします。
 
@@ -21,8 +21,8 @@ flowchart LR
   B -. "画像の表示<br>（署名付き URL）" .-> I
 ```
 
-- Spring Boot は、画面のファイル（React をビルドした HTML・JavaScript など）の配信と、データを読み書きする API の2つの役割を持つ
-- 画面と API を同じサーバーから配信するので、URL がそろい、別サイト間の通信の設定（CORS）がいらない
+- Spring Boot の役割は、データを読み書きする API。画面のファイル（React をビルドした HTML・JavaScript など）は、公開時は S3 に置いて CloudFront で配信する（2027-01-01 に変更。それまでは Spring Boot から配信する予定だった）
+- 画面と API を同じドメイン（CloudFront）で返すので、URL がそろい、別サイト間の通信の設定（CORS）がいらない
 - 画像は Spring Boot が受け取って S3 に保存する。表示のときは、Spring Boot が期限付きの URL（署名付き URL）を作って返し、ブラウザがその URL で S3 から直接読み込む
 
 ### 1.2 サーバーの中の分担
@@ -82,7 +82,7 @@ flowchart LR
 | 場面 | 動かし方 |
 |---|---|
 | 開発 | `backend` で `docker compose up -d`（PostgreSQL と RustFS。当初の予定は MinIO）、`./gradlew bootRun`（8080）。`frontend` で `npm run dev`（5173）。画面からの `/api` は Vite が 8080 に転送するので、本番と同じ URL のまま開発できる。起動はスキル `/dev-up` を使う |
-| 公開 | ① `frontend` をビルド ② できたファイルを Spring Boot の `static` に入れる ③ `backend` をビルドして1つの jar にする ④ EC2 で起動する。AWS の構成は [インフラ構成書](infra.md) |
+| 公開 | 画面：① `frontend` をビルド ② できたファイルを S3 に置く ③ CloudFront のキャッシュを消す。サーバー：① `backend` を Docker イメージにする ② ECR に送る ③ ECS（Fargate）のコンテナを新しいイメージに入れ替える。AWS の構成は [インフラ構成書](infra.md) |
 
 - 開発では S3 の代わりに、S3 と同じ使い方ができる **MinIO** を Docker で動かす。AWS の費用がかからず、本物のバケットを汚さない。接続先は環境変数 `S3_ENDPOINT` で切り替える
   - （2026-12-22 追記）MinIO の Docker イメージが Docker Hub から消えて手に入らなくなったため、同じく S3 と同じ使い方ができる **RustFS**（`rustfs/rustfs`）にした。使い方と考え方は MinIO と同じ
@@ -93,7 +93,7 @@ flowchart LR
 
 ### 1.5 環境変数
 
-パスワードや接続情報は、コードや GitHub に置かない。本番では Parameter Store から EC2 の環境変数に渡す（[インフラ構成書](infra.md)「5. 主な設定と選んだ理由」）。
+パスワードや接続情報は、コードや GitHub に置かない。本番では Parameter Store からコンテナ（ECS Fargate）の環境変数に渡す（[インフラ構成書](infra.md)「5. 主な設定と選んだ理由」）。
 
 | 名前 | 内容 | 開発での値 |
 |---|---|---|
@@ -106,7 +106,7 @@ flowchart LR
 | `JWT_SECRET` | アクセストークン（JWT）の署名の鍵。Base64 で32バイト以上。**本番では必ず設定する** | 未設定なら起動のたびに鍵を作る（再起動するとアクセストークンは使えなくなるが、再発行で戻る） |
 | `API_DOCS_ENABLED` | （2026-12-28 追記）API 仕様書のページ（1.6）を出すか。未設定なら出さない（本番は設定しない） | `true`（`./gradlew bootRun` が未設定のとき入れる） |
 
-- AWS のアクセスキーは環境変数に置かない。本番は EC2 の IAM ロールの権限を使う。開発の RustFS（当初の予定は MinIO）の鍵は `compose.yaml` の開発用の値を使う
+- AWS のアクセスキーは環境変数に置かない。本番は ECS のタスクに付けた IAM ロールの権限を使う。開発の RustFS（当初の予定は MinIO）の鍵は `compose.yaml` の開発用の値を使う
 
 ### 1.6 API 仕様書の自動生成（Swagger。2026-12-28 追記）
 
@@ -551,7 +551,7 @@ sequenceDiagram
 - **ログアウト（A3）**：リフレッシュトークンを消し、アクセストークンの番号を期限（最大5分）まで記録して断る。ログアウト前にトークンを盗まれていても、どちらもすぐ使えなくなる
 - 期限が過ぎた `refresh_tokens`・`revoked_access_tokens` の行は、10分ごとに消す（期限が過ぎたトークンは、行がなくても使えない）
 - 署名の鍵は環境変数 `JWT_SECRET`（1.5）で渡す。鍵を変えると、それまでのアクセストークンはすべて使えなくなる（リフレッシュトークンで再発行できる）
-- サーバーにログイン状態（HTTP セッション）は作らない。EC2 を2台以上にしても、鍵と DB が同じなら、どの EC2 でも同じように確かめられる
+- サーバーにログイン状態（HTTP セッション）は作らない。コンテナを2台以上にしても、鍵と DB が同じなら、どのコンテナでも同じように確かめられる
 
 ### 5.1 トークンの Cookie
 
@@ -560,7 +560,7 @@ sequenceDiagram
 | 設定 | 値 | 理由 |
 |---|---|---|
 | `HttpOnly` | あり | 画面の JavaScript から読めないようにする（XSS でトークンを盗まれない） |
-| `Secure` | HTTPS で受けたときだけ付ける | HTTPS のときだけ送る。ALB からの `X-Forwarded-Proto` で判断する。開発中の http://localhost では付かない |
+| `Secure` | HTTPS で受けたときだけ付ける | HTTPS のときだけ送る。ALB からの `X-Forwarded-Proto` で判断する。開発中の http://localhost では付かない。（2027-01-01 追記）公開の構成では CloudFront と ALB のあいだが HTTP になるので、公開までに `CloudFront-Forwarded-Proto` で判断するように変える（[インフラ構成書](infra.md)「11. アプリ側で必要な変更」） |
 | `SameSite` | `Lax` | 他のサイトから API を呼ばれても Cookie を送らない |
 | `Max-Age` | **付けない** | ブラウザを閉じると Cookie が消え、ログアウトした状態になる（Q4） |
 

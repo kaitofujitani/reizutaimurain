@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 関連資料 | [要件定義書](requirements.md)（「9. システム構成の概要」） |
-| 更新日 | 2026-12-31 |
+| 更新日 | 2027-01-01 |
 
 **まとめ**
 
@@ -12,7 +12,7 @@
 | フロントエンド | React 19 + TypeScript 7.0 + Vite 8 + Material UI 7 |
 | バックエンド | Java 25 + Spring Boot 4.1 + Gradle |
 | データベース | PostgreSQL 18 |
-| インフラ | AWS（EC2 + RDS + ALB + S3）+ Terraform |
+| インフラ | AWS（ECS Fargate + RDS + ALB + S3 + CloudFront）+ Terraform |
 
 ## 1. 選ぶときの前提と、重視したこと
 
@@ -82,6 +82,8 @@ flowchart LR
 | Checkstyle・SpotBugs | サーバーのコードの静的解析。2026-12-31 追記 | 書き方の乱れは Checkstyle、不具合になりやすいコードは SpotBugs と、見つけるものが違うので両方使う。どちらも Gradle から動かせ、`./gradlew build` と CI で毎回確かめられる |
 | GitHub | ソースコードの管理 | Issue → PR の流れで作業を管理する |
 | Terraform | AWS の環境を作る・変える | AWS の構成（[インフラ構成書](infra.md)）をコードで書いて残せる。同じ環境を何度でも作り直せ、使わない期間は環境ごと消して費用を抑えやすい |
+| ECS Fargate | 公開したサーバー（Spring Boot）を動かす。2027-01-01 追記 | Docker のイメージを渡すだけで動き、サーバーの OS の更新や保守がいらない。止まったら自動で起動し直す |
+| CloudFront | 公開したアプリの入口と、画面の配信。2027-01-01 追記 | 独自ドメインがなくても HTTPS が使える。画面（S3）と API（ALB）を同じドメインにまとめられるので、ログインの Cookie を今の作りのまま使える |
 
 ### 3.4 使うバージョン
 
@@ -120,6 +122,8 @@ flowchart LR
 | テーブルの管理 | Flyway | Spring Boot の SQL ファイルの自動実行（`schema.sql`） | 変更の履歴が残らず、すでにあるテーブルを順番に変えていけない |
 | 画面の部品 | Material UI | 部品を自分で作る（CSS のみ）、Tailwind CSS | 部品を一から作ると、タブ・ダイアログ・キーボード操作への配慮などに手間がかかる |
 | AWS の環境の作り方 | Terraform | AWS のコンソールで手作業 | 手作業は手順が残らず、作り直すときに同じ設定を再現しにくい |
+| サーバーを動かす場所 | ECS Fargate | EC2 | はじめは EC2 に決めていた（2026-12-14）。OS の更新や保守を自分で行う必要があり、講義の課題の構成とも違うため変えた（2027-01-01） |
+| 画面の配信 | S3 + CloudFront | Spring Boot に含めて同じサーバーから返す | はじめはこの形に決めていた（2026-12-14）。画面だけを直したときもサーバーの入れ替えが必要になる。見送っていた理由（Cookie の扱い）は、CloudFront で同じドメインにまとめて解決できる（2027-01-01） |
 | ログインの方式 | JWT（HttpOnly の Cookie） | セッション方式、JWT を localStorage に置く | セッション方式は講義の作り方と離れる。localStorage に置くと XSS でトークンを盗まれやすい。JWT の弱点（ログアウトしてもトークンが期限まで使える）は、ログアウトしたトークンを DB に記録して補う |
 | パフォーマンステスト | k6 | Gatling、JMeter、Locust、Artillery | Gatling は Java で書けるが、テストは外から HTTP で呼ぶだけなので、サーバーと言語をそろえる利点は小さい。JMeter は設定が XML で、PR で差分を読みにくい。Locust は Python で、使う言語が増える。Artillery は k6 と近いが、利用者の多さで k6 を選んだ。GitHub のスター数は k6 約32,700・Locust 約28,400・JMeter 約9,600・Artillery 約9,100・Gatling 約7,000（2026-12-30。関心の高さの目安で、実際の利用数ではない） |
 | E2E テスト | Playwright | Cypress、Selenium | Cypress は Safari 系（WebKit）への対応が試験的で、2人のユーザーを別々のブラウザで同時に動かすテストが書きにくい。Selenium は待ち合わせや結果の記録を自分で用意することが多い |
@@ -130,7 +134,7 @@ flowchart LR
 |---|---|
 | データベースの読み書き | **MyBatis**（Spring Data JPA・jOOQ は使わない） |
 | ログインの方式 | **JWT**（Spring Security＋jjwt 0.13）。アクセストークン（5分）とリフレッシュトークン（30分）を HttpOnly の Cookie で渡す。ブラウザを閉じたら・30分操作がなければログアウトする（[要件定義書](requirements.md)「13.1 決めたこと」Q1・Q4。仕組みは [API設計書](api.md)「5. ログインの仕組み」） |
-| サーバーの置き場所 | **AWS**（ALB・EC2・RDS・S3）。構成は [インフラ構成書](infra.md)（Q3） |
+| サーバーの置き場所 | **AWS**（CloudFront・S3・ALB・ECS Fargate・RDS）。構成は [インフラ構成書](infra.md)（Q3） |
 | AWS の環境を作る方法 | **Terraform**（Q6） |
 
 ## 6. 気をつけること
