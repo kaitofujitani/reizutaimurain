@@ -117,7 +117,7 @@ flowchart TB
 | sg-app | Fargate のコンテナ | 8080：sg-alb からのみ |
 | sg-db | RDS | 5432：sg-app からのみ |
 
-- ブラウザから AWS の入口（CloudFront）までと、画像の表示は HTTPS にする。CloudFront より奥は、外から入れない AWS の中の通信なので HTTP にする（前の構成の ALB より奥と同じ考え方）
+- ブラウザから AWS の入口（CloudFront）までと、画像の表示は HTTPS にする。CloudFront から ALB、ALB からコンテナまでは、外から入れない AWS の中の通信なので HTTP にする（前の構成の ALB より奥と同じ考え方）
 
 ## 5. 主な設定と選んだ理由
 
